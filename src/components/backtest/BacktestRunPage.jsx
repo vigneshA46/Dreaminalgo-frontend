@@ -40,6 +40,7 @@ import api from "../../utils/api";
 import { exitColor, inr, pnlColor } from "./backtestUtils";
 import { DayCharts, LazyDayCharts } from "./DayCharts";
 import { PdfButton } from "./PdfButton";
+import { AnalyticsPanels } from "./AnalyticsPanels";
 import "@mantine/core/styles.css";
 import "@mantine/dates/styles.css";
 
@@ -508,6 +509,8 @@ export const RangeResults = ({ result, config, chartsLoader, options }) => {
           </List>
         </Paper>
       )}
+
+      {result.analytics && <AnalyticsPanels analytics={result.analytics} />}
 
       <Stack gap="xs" miw={0}>
         <Text fw={600}>Days ({days.length})</Text>
