@@ -16,6 +16,7 @@ import {
   Progress,
   SimpleGrid,
   Stack,
+  Switch,
   Table,
   Text,
   Timeline,
@@ -609,6 +610,9 @@ const BacktestRunPage = ({ config }) => {
 
   const [date, setDate] = useState(null);
   const [toDate, setToDate] = useState(null);
+  // "Use Cloudflare data" (only for users with that permission): the dates the stored data covers
+  const [useCf, setUseCf] = useState(false);
+  const [cfRange, setCfRange] = useState(null);
   const range = !!config.dateRange;
   // what the LAST run was: a date range (background job, day dropdowns) or one day (full day view)
   const [ranAsRange, setRanAsRange] = useState(false);
@@ -627,12 +631,26 @@ const BacktestRunPage = ({ config }) => {
   const [error, setError] = useState(null);
 
   const yesterday = dayjs().subtract(1, "day").format("YYYY-MM-DD");
-  const minDate = dayjs().subtract(5, "year").add(1, "day").format("YYYY-MM-DD");
+  const cfFrom = cfRange?.from ? dayjs(cfRange.from).add(4, "day").format("YYYY-MM-DD") : null;
+  const minDate = useCf && cfFrom ? cfFrom : dayjs().subtract(5, "year").add(1, "day").format("YYYY-MM-DD");
+  const maxDate = useCf && cfRange?.to && cfRange.to < yesterday ? cfRange.to : yesterday;
   const isWeekend = (d) => [0, 6].includes(dayjs(d).day());
 
   const optionsOk = !options || !config.optionsValid || config.optionsValid(options);
   const rangeOk = !range || !toDate || (!dayjs(toDate).isBefore(dayjs(date), "day") && dayjs(toDate).diff(dayjs(date), "day") < 31); // no To date = one day
-  const canRun = date && rangeOk && optionsOk && !loading;
+  const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!cfRange);
+
+  // switching to Cloudflare data: ask which dates it covers (once)
+  useEffect(() => {
+    if (!useCf || cfRange) return;
+    api
+      .get("/api/backtest-access/my/cloudflare-range")
+      .then((res) => setCfRange({ from: res.data.from, to: res.data.to }))
+      .catch((err) => {
+        setUseCf(false);
+        setError({ status: err.response?.status, message: err.response?.data?.message || "Cloudflare data is not available", errors: [], logs: [] });
+      });
+  }, [useCf, cfRange]);
 
   // session expired: refresh once, then retry (axios directly to keep the server's error message)
   const authed = async (fn) => {
@@ -674,7 +692,7 @@ const BacktestRunPage = ({ config }) => {
   // date range: start a background job, then poll it; finished days show up while the rest runs
   const runRange = async (day, last) => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const body = { date: day, toDate: last, ...(options ? { options } : {}) };
+    const body = { date: day, toDate: last, ...(useCf ? { dataSource: "cloudflare" } : {}), ...(options ? { options } : {}) };
     const started = await authed(() => api.post(`/api/backtest-access/my/start/${config.key}`, body));
     const id = started.data.jobId;
     jobRef.current = id;
@@ -753,7 +771,7 @@ const BacktestRunPage = ({ config }) => {
       }
       let res;
       try {
-        res = await api.post(url, { date: day, ...(options ? { options } : {}) });
+        res = await api.post(url, { date: day, ...(useCf ? { dataSource: "cloudflare" } : {}), ...(options ? { options } : {}) });
       } catch (err) {
         // session expired: refresh once, then retry (axios directly to keep the server's error message)
         if (err.response?.status !== 401) throw err;
@@ -763,7 +781,7 @@ const BacktestRunPage = ({ config }) => {
           window.location.href = "/auth/login";
           return;
         }
-        res = await api.post(url, { date: day, ...(options ? { options } : {}) });
+        res = await api.post(url, { date: day, ...(useCf ? { dataSource: "cloudflare" } : {}), ...(options ? { options } : {}) });
       }
       setResult(res.data);
       autoSave(res.data.saveToken);
@@ -798,6 +816,20 @@ const BacktestRunPage = ({ config }) => {
 
       {/* Inputs */}
       <Paper withBorder radius="md" p="md" mb="lg">
+        {config.canCloudflare && (
+          <Switch
+            mb="md"
+            label="Use Cloudflare data"
+            description={
+              useCf && cfRange
+                ? `Stored 1-min data. Available ${dayjs(cfRange.from).format("DD MMM YYYY")} to ${dayjs(cfRange.to).format("DD MMM YYYY")}.`
+                : "Run on the stored copy of the market data."
+            }
+            checked={useCf}
+            onChange={(e) => setUseCf(e.currentTarget.checked)}
+            disabled={loading}
+          />
+        )}
         <SimpleGrid cols={{ base: 1, sm: 2, lg: range ? 3 : 2 }} spacing="md" maw={range ? 960 : 640}>
           <DateInput
             label={range ? "From date" : "Date"}
@@ -807,7 +839,7 @@ const BacktestRunPage = ({ config }) => {
             valueFormat="DD MMM YYYY (ddd)"
             defaultDate={yesterday}
             minDate={minDate}
-            maxDate={yesterday}
+            maxDate={maxDate}
             excludeDate={isWeekend}
             required
             clearable
@@ -821,7 +853,7 @@ const BacktestRunPage = ({ config }) => {
               valueFormat="DD MMM YYYY (ddd)"
               defaultDate={date || yesterday}
               minDate={date ? dayjs(date).format("YYYY-MM-DD") : minDate}
-              maxDate={yesterday}
+              maxDate={maxDate}
               excludeDate={isWeekend}
               clearable
             />

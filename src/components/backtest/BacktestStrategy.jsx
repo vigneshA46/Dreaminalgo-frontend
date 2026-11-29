@@ -42,7 +42,8 @@ const BacktestStrategy = () => {
   const canRun = strategy.can_run !== false;
   const canRead = !!strategy.can_read;
   const canWrite = !!strategy.can_write;
-  const config = { ...view, key, title: strategy.title, subtitle: strategy.description, canWrite };
+  const canCloudflare = !!strategy.can_cloudflare;
+  const config = { ...view, key, title: strategy.title, subtitle: strategy.description, canWrite, canCloudflare };
 
   if (!canRead) return <BacktestRunPage config={config} />;
 
