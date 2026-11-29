@@ -637,7 +637,8 @@ const BacktestRunPage = ({ config }) => {
   const isWeekend = (d) => [0, 6].includes(dayjs(d).day());
 
   const optionsOk = !options || !config.optionsValid || config.optionsValid(options);
-  const rangeOk = !range || !toDate || (!dayjs(toDate).isBefore(dayjs(date), "day") && dayjs(toDate).diff(dayjs(date), "day") < 31); // no To date = one day
+  const maxSpan = useCf ? 400 : 31; // days per run: Dhan data is limited by the platform's quota, the stored Cloudflare data is not
+  const rangeOk = !range || !toDate || (!dayjs(toDate).isBefore(dayjs(date), "day") && dayjs(toDate).diff(dayjs(date), "day") < maxSpan); // no To date = one day
   const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!cfRange);
 
   // switching to Cloudflare data: ask which dates it covers (once)
@@ -855,6 +856,7 @@ const BacktestRunPage = ({ config }) => {
               minDate={date ? dayjs(date).format("YYYY-MM-DD") : minDate}
               maxDate={maxDate}
               excludeDate={isWeekend}
+              error={date && toDate && dayjs(toDate).diff(dayjs(date), "day") >= maxSpan ? `Pick at most ${maxSpan} days per run` : undefined}
               clearable
             />
           )}
@@ -873,7 +875,7 @@ const BacktestRunPage = ({ config }) => {
           </Box>
         )}
         <Text size="xs" c="dimmed" mt="sm">
-          Pick any weekday up to yesterday{range ? " (a range of up to 31 days; leave To date empty for one day with full details)" : ""}. The backtest runs on 1-minute NIFTY option data for that day.
+          Pick any weekday up to yesterday{range ? ` (a range of up to ${useCf ? 400 : 31} days; leave To date empty for one day with full details)` : ""}. The backtest runs on 1-minute NIFTY option data for that day.
         </Text>
       </Paper>
 
