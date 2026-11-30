@@ -618,7 +618,7 @@ const BacktestRunPage = ({ config }) => {
   const [date, setDate] = useState(null);
   const [toDate, setToDate] = useState(null);
   // "Use Cloudflare data" (only for users with that permission): the dates the stored data covers
-  const [useCf, setUseCf] = useState(false);
+  const [useCf, setUseCf] = useState(!!config.cloudflareOnly); // a backtest that needs the stored data (futures) starts with it on
   const [cfRange, setCfRange] = useState(null);
   const range = !!config.dateRange;
   // what the LAST run was: a date range (background job, day dropdowns) or one day (full day view)
@@ -638,27 +638,29 @@ const BacktestRunPage = ({ config }) => {
   const [error, setError] = useState(null);
 
   const yesterday = dayjs().subtract(1, "day").format("YYYY-MM-DD");
-  const cfFrom = cfRange?.from ? dayjs(cfRange.from).add(4, "day").format("YYYY-MM-DD") : null;
+  // the dates the stored data covers for this backtest (futures backtests: the futures history)
+  const avail = config.needsFutures ? cfRange?.futures : cfRange;
+  const cfFrom = avail?.from ? dayjs(avail.from).add(4, "day").format("YYYY-MM-DD") : null;
   const minDate = useCf && cfFrom ? cfFrom : dayjs().subtract(5, "year").add(1, "day").format("YYYY-MM-DD");
-  const maxDate = useCf && cfRange?.to && cfRange.to < yesterday ? cfRange.to : yesterday;
+  const maxDate = useCf && avail?.to && avail.to < yesterday ? avail.to : yesterday;
   const isWeekend = (d) => [0, 6].includes(dayjs(d).day());
 
   const optionsOk = !options || !config.optionsValid || config.optionsValid(options);
   const maxSpan = useCf ? 400 : 31; // days per run: Dhan data is limited by the platform's quota, the stored Cloudflare data is not
   const rangeOk = !range || !toDate || (!dayjs(toDate).isBefore(dayjs(date), "day") && dayjs(toDate).diff(dayjs(date), "day") < maxSpan); // no To date = one day
-  const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!cfRange);
+  const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!avail) && !(config.cloudflareOnly && !config.canCloudflare);
 
   // switching to Cloudflare data: ask which dates it covers (once)
   useEffect(() => {
     if (!useCf || cfRange) return;
     api
       .get("/api/backtest-access/my/cloudflare-range")
-      .then((res) => setCfRange({ from: res.data.from, to: res.data.to }))
+      .then((res) => setCfRange({ from: res.data.from, to: res.data.to, futures: res.data.futures || null }))
       .catch((err) => {
-        setUseCf(false);
+        if (!config.cloudflareOnly) setUseCf(false);
         setError({ status: err.response?.status, message: err.response?.data?.message || "Cloudflare data is not available", errors: [], logs: [] });
       });
-  }, [useCf, cfRange]);
+  }, [useCf, cfRange, config.cloudflareOnly]);
 
   // session expired: refresh once, then retry (axios directly to keep the server's error message)
   const authed = async (fn) => {
@@ -824,18 +826,25 @@ const BacktestRunPage = ({ config }) => {
 
       {/* Inputs */}
       <Paper withBorder radius="md" p="md" mb="lg">
-        {config.canCloudflare && (
+        {config.cloudflareOnly && !config.canCloudflare && (
+          <Alert color="orange" variant="light" mb="md" title="Needs Cloudflare access">
+            This backtest runs on the stored NIFTY futures data only. Ask an admin for Cloudflare access to use it.
+          </Alert>
+        )}
+        {(config.canCloudflare || config.cloudflareOnly) && (
           <Switch
             mb="md"
             label="Use Cloudflare data"
             description={
               useCf && cfRange
-                ? `Stored 1-min data. Available ${dayjs(cfRange.from).format("DD MMM YYYY")} to ${dayjs(cfRange.to).format("DD MMM YYYY")}. Runs on this data are not saved.`
+                ? `${config.needsFutures ? "Stored NIFTY futures and option data (this backtest needs it)." : "Stored 1-min data."} ${
+                    avail ? `Available ${dayjs(avail.from).format("DD MMM YYYY")} to ${dayjs(avail.to).format("DD MMM YYYY")}.` : "No NIFTY futures data is stored yet."
+                  } Runs on this data are not saved.`
                 : "Run on the stored copy of the market data."
             }
             checked={useCf}
             onChange={(e) => setUseCf(e.currentTarget.checked)}
-            disabled={loading}
+            disabled={loading || !!config.cloudflareOnly}
           />
         )}
         <SimpleGrid cols={{ base: 1, sm: 2, lg: range ? 3 : 2 }} spacing="md" maw={range ? 960 : 640}>

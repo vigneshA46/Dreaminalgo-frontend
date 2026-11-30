@@ -14,6 +14,8 @@ import { HULL_DEFAULT_OPTIONS, hullOptionsValid } from "./hullOptions";
 import { EmaCandlesPanel } from "./EmaCandlesPanel";
 import { EmaOptionsForm, EmaRejectionOptionsForm, EmaSupertrendOptionsForm, SupertrendEma1minOptionsForm, PivotCumOptionsForm } from "./EmaOptionsForm";
 import { SdLevelsPanel, SdSupertrendPanel } from "./SdFibPanels";
+import { FUTURES_PIVOT_VWAP_VIEW } from "./futuresPivotConfig";
+import { FIRST_CANDLE_LINE_VIEW } from "./firstCandleLineConfig";
 import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, PIVOT_CUM_DEFAULT_OPTIONS, emaOptionsValid } from "./emaOptions";
 
 /*
@@ -844,6 +846,8 @@ export const STRATEGY_VIEWS = {
   nifty_hourly_range_touch_1m: NIFTY_HOURLY_RANGE_TOUCH_1M,
   nifty_hourly_range_touch_custom: NIFTY_HOURLY_RANGE_TOUCH_CUSTOM,
   nifty_hourly_open_close_touch: NIFTY_HOURLY_OPEN_CLOSE_TOUCH,
+  nifty_futures_pivot_vwap_option_buying: FUTURES_PIVOT_VWAP_VIEW,
+  nifty_first_candle_line_option_buying: FIRST_CANDLE_LINE_VIEW,
   nifty_bearish_breakout_option_buying: NIFTY_BEARISH_BREAKOUT_OPTION_BUYING,
   nifty_hull_ma_option_buying: NIFTY_HULL_MA_OPTION_BUYING,
   nifty_ema_crossover_retest_option_buying: NIFTY_EMA_CROSSOVER_RETEST_OPTION_BUYING,
