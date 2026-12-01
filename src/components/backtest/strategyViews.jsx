@@ -16,6 +16,8 @@ import { EmaOptionsForm, EmaRejectionOptionsForm, EmaSupertrendOptionsForm, Supe
 import { SdLevelsPanel, SdSupertrendPanel } from "./SdFibPanels";
 import { FUTURES_PIVOT_VWAP_VIEW } from "./futuresPivotConfig";
 import { FIRST_CANDLE_LINE_VIEW } from "./firstCandleLineConfig";
+import { DayLimitOptionsForm } from "./DayLimitOptionsForm";
+import { DAY_LIMIT_DEFAULT_OPTIONS, dayLimitOptionsValid } from "./dayLimitOptions";
 import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, PIVOT_CUM_DEFAULT_OPTIONS, emaOptionsValid } from "./emaOptions";
 
 /*
@@ -172,8 +174,11 @@ const NIFTY_OPTION_PIVOT_FIXED_TARGET = {
 const NIFTY_OPTION_LEVEL_BREAKOUT = {
   subtitle:
     "ATM from NIFTY 09:15 close. range = prev-day (H − L) × 26.11%, buy above = open + range, T1–T11 every range. " +
-    "5-min close above buy above → buy 1 lot. The only exit is the Supertrend (10, 3) of the option's 5-min chart turning sell (square off 15:14). Pick one date or a range; a range shows overall analysis with one dropdown per day.",
+    "5-min close above buy above → buy 1 lot. The only exit is the Supertrend (10, 3) of the option's 5-min chart turning sell (square off 15:14). Optional day MTM target / SL (points or rupees) and an option-gap shift of every level. Pick one date or a range; a range shows overall analysis with one dropdown per day.",
   dateRange: true,
+  defaultOptions: DAY_LIMIT_DEFAULT_OPTIONS,
+  OptionsForm: DayLimitOptionsForm,
+  optionsValid: dayLimitOptionsValid,
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
@@ -782,8 +787,11 @@ const NIFTY_SUPERTREND_EMA_BUYING_1MIN = {
 // ---------- nifty_sd_fib_buy_above_st ----------
 const NIFTY_SD_FIB_BUY_ABOVE_ST = {
   subtitle:
-    "NIFTY ATM CE and PE of the day, each on its own. Levels come from a one-year NIFTY daily volatility (average + 1 SD of the daily log returns) × the option's 09:15 open; only BUY ABOVE (0.2611 × the 1SD range) trades, the other 14 levels are reference. Entry: a tick through BUY ABOVE + 8 or a 5-min close above it, with the option's Supertrend (10, 3) bullish and BUY ABOVE armed. Only exits: Supertrend bearish on a 5-min close, and 15:14. 1 lot, re-entries allowed, no day limits. Pick one date or a range.",
+    "NIFTY ATM CE and PE of the day, each on its own. Levels come from a one-year NIFTY daily volatility (average + 1 SD of the daily log returns) × the option's 09:15 open; only BUY ABOVE (0.2611 × the 1SD range) trades, the other 14 levels are reference. Entry: a tick through BUY ABOVE + 8 or a 5-min close above it, with the option's Supertrend (10, 3) bullish and BUY ABOVE armed. Only exits: Supertrend bearish on a 5-min close, and 15:14. 1 lot, re-entries allowed; optional day MTM target / SL (points or rupees) and an option-gap shift of every level. Pick one date or a range.",
   dateRange: true,
+  defaultOptions: DAY_LIMIT_DEFAULT_OPTIONS,
+  OptionsForm: DayLimitOptionsForm,
+  optionsValid: dayLimitOptionsValid,
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },

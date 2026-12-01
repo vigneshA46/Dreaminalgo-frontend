@@ -14,7 +14,7 @@ export const LevelsTable = ({ side, L, trades }) => {
           <Text fw={600}>Levels</Text>
         </Group>
         <Text size="xs" c="dimmed">
-          prev H {L.prevHigh} · L {L.prevLow} · open {L.open} · range {L.range}
+          prev H {L.prevHigh} · L {L.prevLow} · open {L.open}{L.gap ? ` (gap ${L.gap > 0 ? "+" : ""}${L.gap})` : ""} · range {L.range}
         </Text>
       </Group>
       <Table verticalSpacing={4} fz="sm" withColumnBorders>
