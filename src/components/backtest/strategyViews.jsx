@@ -17,6 +17,7 @@ import { SdLevelsPanel, SdSupertrendPanel } from "./SdFibPanels";
 import { FUTURES_PIVOT_VWAP_VIEW } from "./futuresPivotConfig";
 import { FIRST_CANDLE_LINE_VIEW } from "./firstCandleLineConfig";
 import { RSI_EMA_VIEW } from "./rsiEmaConfig";
+import { RANGE_LINES_VIEW } from "./rangeLinesConfig";
 import { DayLimitOptionsForm } from "./DayLimitOptionsForm";
 import { DAY_LIMIT_DEFAULT_OPTIONS, dayLimitOptionsValid } from "./dayLimitOptions";
 import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, PIVOT_CUM_DEFAULT_OPTIONS, emaOptionsValid } from "./emaOptions";
@@ -862,6 +863,7 @@ export const STRATEGY_VIEWS = {
   nifty_futures_pivot_vwap_option_buying: FUTURES_PIVOT_VWAP_VIEW,
   nifty_first_candle_line_option_buying: FIRST_CANDLE_LINE_VIEW,
   nifty_rsi_ema_crossover_option_buying: RSI_EMA_VIEW,
+  nifty_range_lines_option_selling: RANGE_LINES_VIEW,
   nifty_bearish_breakout_option_buying: NIFTY_BEARISH_BREAKOUT_OPTION_BUYING,
   nifty_hull_ma_option_buying: NIFTY_HULL_MA_OPTION_BUYING,
   nifty_ema_crossover_retest_option_buying: NIFTY_EMA_CROSSOVER_RETEST_OPTION_BUYING,
