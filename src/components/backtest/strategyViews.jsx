@@ -64,6 +64,7 @@ const PIVOT_OPTION_BUYING_CUM = {
 
 // ---------- nifty_option_pivot_buffer ----------
 const NIFTY_OPTION_PIVOT_BUFFER = {
+  dateRange: true,
   subtitle: "Pivot touch → entry at pivot + 25% of the gap to the next pivot, target entry + 30% of the gap, SL back at the pivot. 1 lot, all tick based.",
 
   stats: (day, result) => [
@@ -123,6 +124,7 @@ const NIFTY_OPTION_PIVOT_BUFFER = {
 const isTickEntry = (t) => t.entryReason?.startsWith("Tick");
 
 const NIFTY_OPTION_PIVOT_FIXED_TARGET = {
+  dateRange: true,
   subtitle:
     "Pivot touch arms it → entry on a candle close above the pivot (avg-price rule) or a tick at pivot + 8. " +
     "Target entry + 10 points, SL candle close below the pivot. 1 lot.",
@@ -243,6 +245,7 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
 
 // ---------- nifty_hourly_range_touch ----------
 const NIFTY_HOURLY_RANGE_TOUCH = {
+  dateRange: true,
   subtitle:
     "NIFTY hourly High / Low (first 5 hours), each traded in the next hour. Touch a line → 3-min NIFTY close beyond it with " +
     "line < avg < close → buy ATM CE / PE, 1 lot. SL 3-min close back through the line. Cycle limits −₹3,500 / +₹5,000, max 2 entries.",
@@ -338,6 +341,7 @@ const NIFTY_HOURLY_OPEN_CLOSE_TOUCH = {
 
 // ---------- nifty_bearish_breakout_option_buying ----------
 const NIFTY_BEARISH_BREAKOUT_OPTION_BUYING = {
+  dateRange: true,
   subtitle:
     "CE and PE run independently, each on one strike priced at or just above 200 at 09:30. The latest bearish 15-min candle marks its high; a tick above high + 4 buys 1 lot, " +
     "SL = low of that 15-min candle, then the stop follows the low − 2 of every completed 5-min Heikin Ashi candle (up or down). After an exit a fresh bearish 15-min candle is needed. Square off 15:14.",
