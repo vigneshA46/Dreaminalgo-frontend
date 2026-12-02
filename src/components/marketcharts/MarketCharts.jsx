@@ -7,6 +7,7 @@ import { IconAlertCircle, IconArrowLeft, IconChartCandle, IconChevronLeft, IconC
 import dayjs from "dayjs";
 import { apiRequest } from "../../utils/api";
 import { MarketChart, aggregate } from "./MarketChart";
+import { ChartControls, useChartPrefs } from "./ChartControls";
 
 const TFS = [
   { label: "1m", value: "1" },
@@ -41,6 +42,7 @@ const IndexView = ({ index }) => {
   const [loaded, setLoaded] = useState({ days: [], loading: true, error: null, key: 0 }); // 1-minute bars per day, oldest first
   const [daily, setDaily] = useState({ candles: [], loading: false, error: null });
   const busy = useRef(false);
+  const prefs = useChartPrefs();
 
   useEffect(() => {
     let alive = true;
@@ -129,19 +131,23 @@ const IndexView = ({ index }) => {
             />
             <Button variant="default" size="xs" disabled={pos < 0 || pos >= days.length - 1} onClick={() => setDate(days[pos + 1])} aria-label="Next trading day"><IconChevronRight size={16} /></Button>
             <SegmentedControl size="xs" value={tf} onChange={setTf} data={TFS} />
+            <ChartControls prefs={prefs} intraday hasVolume={false} />
           </Group>
         ) : (
-          <SegmentedControl size="xs" value={range} onChange={setRange} data={[{ label: "60 days", value: "60" }, { label: "120 days", value: "120" }, { label: "250 days", value: "250" }, { label: "500 days", value: "500" }]} />
+          <Group gap="xs">
+            <SegmentedControl size="xs" value={range} onChange={setRange} data={[{ label: "60 days", value: "60" }, { label: "120 days", value: "120" }, { label: "250 days", value: "250" }, { label: "500 days", value: "500" }]} />
+            <ChartControls prefs={prefs} intraday={false} hasVolume={false} />
+          </Group>
         )}
       </Group>
 
       {err && <Alert color="red" icon={<IconAlertCircle />}>{err}</Alert>}
       {busyNow && <Center py="xl"><Loader /></Center>}
       {!err && !busyNow && mode === "intraday" && candles.length > 0 && (
-        <MarketChart candles={candles} resetKey={`i${index.key}-${loaded.key}-${tf}`} initialBars={lastDayBars} hasMore={hasMore} onNeedMore={loadOlder} showVolume={false} />
+        <MarketChart candles={candles} resetKey={`i${index.key}-${loaded.key}-${tf}`} initialBars={lastDayBars} hasMore={hasMore} onNeedMore={loadOlder} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} />
       )}
       {!err && !busyNow && mode === "daily" && daily.candles.length > 0 && (
-        <MarketChart candles={daily.candles} resetKey={`d${index.key}-${range}`} intraday={false} showVolume={false} />
+        <MarketChart candles={daily.candles} resetKey={`d${index.key}-${range}`} intraday={false} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} />
       )}
     </Card>
   );
@@ -153,6 +159,7 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
   const [clean, setClean] = useState(true);
   const [tf, setTf] = useState("1");
   const [day, setDay] = useState("all");
+  const prefs = useChartPrefs();
   const [data, setData] = useState({ loading: true, error: null, chart: null });
 
   useEffect(() => {
@@ -191,6 +198,7 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
         <Group gap="md">
           <Switch size="xs" checked={clean} onChange={(e) => setClean(e.currentTarget.checked)} label="Hide no-trade bars" />
           <SegmentedControl size="xs" value={tf} onChange={setTf} data={TFS} />
+          <ChartControls prefs={prefs} intraday hasVolume />
         </Group>
       </Group>
 
@@ -211,7 +219,7 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
               {fmtDate(chart.days[0].date)} is the previous expiry day: this contract traded as the next expiry that day.
             </Text>
           )}
-          <MarketChart candles={candles} resetKey={`o${index.key}-${expiry}-${strike}-${leg}-${day}-${clean}-${tf}`} />
+          <MarketChart candles={candles} resetKey={`o${index.key}-${expiry}-${strike}-${leg}-${day}-${clean}-${tf}`} candleType={prefs.candleType} indicators={prefs.indicators} />
         </>
       )}
     </Card>
