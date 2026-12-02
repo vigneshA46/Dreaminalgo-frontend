@@ -8,6 +8,7 @@ import dayjs from "dayjs";
 import { apiRequest } from "../../utils/api";
 import { MarketChart, aggregate } from "./MarketChart";
 import { ChartControls, useChartPrefs } from "./ChartControls";
+import { SHORT_TTL, cached, loadIndexDays } from "./marketCache";
 
 const TFS = [
   { label: "1m", value: "1" },
@@ -63,8 +64,8 @@ const IndexView = ({ index }) => {
     if (!days || !date || mode !== "intraday") return;
     let alive = true;
     setLoaded((l) => ({ ...l, loading: true, error: null }));
-    apiRequest("GET", `${BASE}/${index.key}/index-days?to=${date}&count=${BLOCK}`)
-      .then((r) => alive && setLoaded((l) => ({ days: r.days, loading: false, error: null, key: l.key + 1 })))
+    loadIndexDays(index.key, days, date, BLOCK, days.at(-1))
+      .then((list) => alive && setLoaded((l) => ({ days: list, loading: false, error: null, key: l.key + 1 })))
       .catch((e) => alive && setLoaded({ days: [], loading: false, error: errText(e), key: 0 }));
     return () => {
       alive = false;
@@ -76,7 +77,8 @@ const IndexView = ({ index }) => {
     if (!days || mode !== "daily") return;
     let alive = true;
     setDaily((d) => ({ ...d, loading: true, error: null }));
-    apiRequest("GET", `${BASE}/${index.key}/daily?from=${days[Math.max(0, days.length - Number(range))]}`)
+    const from = days[Math.max(0, days.length - Number(range))];
+    cached(`daily:${index.key}:${from}:${days.at(-1)}`, () => apiRequest("GET", `${BASE}/${index.key}/daily?from=${from}`), 30 * 60 * 1000)
       .then((r) => alive && setDaily({ loading: false, error: null, candles: r.candles.map((c) => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4] })) }))
       .catch((e) => alive && setDaily({ candles: [], loading: false, error: errText(e) }));
     return () => {
@@ -93,8 +95,8 @@ const IndexView = ({ index }) => {
     const i = days.indexOf(oldest);
     if (i <= 0) return;
     busy.current = true;
-    apiRequest("GET", `${BASE}/${index.key}/index-days?to=${days[i - 1]}&count=${BLOCK}`)
-      .then((r) => setLoaded((l) => (l.days[0]?.date === oldest ? { ...l, days: [...r.days, ...l.days] } : l)))
+    loadIndexDays(index.key, days, days[i - 1], BLOCK, days.at(-1))
+      .then((list) => setLoaded((l) => (l.days[0]?.date === oldest ? { ...l, days: [...list, ...l.days] } : l)))
       .catch(() => {})
       .finally(() => {
         busy.current = false;
@@ -166,7 +168,8 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
     let alive = true;
     setData({ loading: true, error: null, chart: null });
     setDay("all");
-    apiRequest("GET", `${BASE}/${index.key}/option-chart?expiry=${expiry}&strike=${strike}&leg=${leg}&clean=${clean ? 1 : 0}`)
+    // a finished expiry never changes: kept until pushed out. The running expiry is still growing: 5 minutes
+    cached(`opt:${index.key}:${expiry}:${leg}:${strike}:${clean ? 1 : 0}`, () => apiRequest("GET", `${BASE}/${index.key}/option-chart?expiry=${expiry}&strike=${strike}&leg=${leg}&clean=${clean ? 1 : 0}`), expiry === "current" ? SHORT_TTL : null)
       .then((chart) => alive && setData({ loading: false, error: null, chart }))
       .catch((e) =>
         alive &&
@@ -267,7 +270,7 @@ const OptionsView = ({ index }) => {
     const wantLeg = legFilter !== "ALL" ? legFilter : g.legs?.[0] || "CE";
     setSel({ expiry: g.expiry, leg: wantLeg, strike: searching ? Number(strikeQ) : null });
     setStrikes({ loading: true, info: null });
-    apiRequest("GET", `${BASE}/${index.key}/expiries/${g.expiry}/strikes`)
+    cached(`strikes:${index.key}:${g.expiry}`, () => apiRequest("GET", `${BASE}/${index.key}/expiries/${g.expiry}/strikes`), g.expiry === "current" ? SHORT_TTL : null)
       .then((info) => {
         setStrikes({ loading: false, info });
         setSel((s) => {
