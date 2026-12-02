@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert, Badge, Box, Button, Card, Center, Group, Loader, NumberInput, Progress, ScrollArea, SegmentedControl,
   Select, SimpleGrid, Switch, Table, Tabs, Text, TextInput, ThemeIcon,
@@ -30,13 +30,17 @@ const useDebounced = (value, ms) => {
 
 /* ---------------- index chart ---------------- */
 
+const BLOCK = 5; // trading days loaded at a time while scrolling back
+
 const IndexView = ({ index }) => {
-  const [days, setDays] = useState(null);
-  const [date, setDate] = useState(null);
+  const [days, setDays] = useState(null); // all stored trading days
+  const [date, setDate] = useState(null); // the chart opens on this day
   const [mode, setMode] = useState("intraday");
   const [tf, setTf] = useState("5");
-  const [range, setRange] = useState("120");
-  const [data, setData] = useState({ loading: true, error: null, bars: null, candles: null });
+  const [range, setRange] = useState("250");
+  const [loaded, setLoaded] = useState({ days: [], loading: true, error: null, key: 0 }); // 1-minute bars per day, oldest first
+  const [daily, setDaily] = useState({ candles: [], loading: false, error: null });
+  const busy = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -46,40 +50,68 @@ const IndexView = ({ index }) => {
         setDays(r.days);
         setDate(r.days.at(-1));
       })
-      .catch((e) => alive && setData({ loading: false, error: errText(e), bars: null, candles: null }));
+      .catch((e) => alive && setLoaded({ days: [], loading: false, error: errText(e), key: 0 }));
     return () => {
       alive = false;
     };
   }, [index.key]);
 
+  // intraday: the block of days that ends on `date`
   useEffect(() => {
-    if (!days || !date) return;
+    if (!days || !date || mode !== "intraday") return;
     let alive = true;
-    setData((d) => ({ ...d, loading: true, error: null }));
-    const req =
-      mode === "intraday"
-        ? apiRequest("GET", `${BASE}/${index.key}/index-chart?date=${date}`).then((r) => ({ bars: r.bars, candles: null }))
-        : apiRequest("GET", `${BASE}/${index.key}/daily?from=${days[Math.max(0, days.length - Number(range))]}`).then((r) => ({
-            bars: null,
-            candles: r.candles.map((c) => ({ date: c[0], time: "", open: c[1], high: c[2], low: c[3], close: c[4], volume: 0 })),
-          }));
-    req
-      .then((r) => alive && setData({ loading: false, error: null, ...r }))
-      .catch((e) => alive && setData({ loading: false, error: errText(e), bars: null, candles: null }));
+    setLoaded((l) => ({ ...l, loading: true, error: null }));
+    apiRequest("GET", `${BASE}/${index.key}/index-days?to=${date}&count=${BLOCK}`)
+      .then((r) => alive && setLoaded((l) => ({ days: r.days, loading: false, error: null, key: l.key + 1 })))
+      .catch((e) => alive && setLoaded({ days: [], loading: false, error: errText(e), key: 0 }));
     return () => {
       alive = false;
     };
-  }, [days, date, mode, range, index.key]);
+  }, [days, date, mode, index.key]);
 
-  const candles = useMemo(() => (mode === "intraday" && data.bars ? aggregate(date, data.bars, Number(tf)) : data.candles || []), [data, mode, tf, date]);
+  // daily candles
+  useEffect(() => {
+    if (!days || mode !== "daily") return;
+    let alive = true;
+    setDaily((d) => ({ ...d, loading: true, error: null }));
+    apiRequest("GET", `${BASE}/${index.key}/daily?from=${days[Math.max(0, days.length - Number(range))]}`)
+      .then((r) => alive && setDaily({ loading: false, error: null, candles: r.candles.map((c) => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4] })) }))
+      .catch((e) => alive && setDaily({ candles: [], loading: false, error: errText(e) }));
+    return () => {
+      alive = false;
+    };
+  }, [days, mode, range, index.key]);
+
+  const oldest = loaded.days[0]?.date;
+  const hasMore = !!days && !!oldest && days.indexOf(oldest) > 0;
+
+  // scrolled to the left edge: load the five trading days before the oldest loaded one
+  const loadOlder = useCallback(() => {
+    if (busy.current || !days || !oldest) return;
+    const i = days.indexOf(oldest);
+    if (i <= 0) return;
+    busy.current = true;
+    apiRequest("GET", `${BASE}/${index.key}/index-days?to=${days[i - 1]}&count=${BLOCK}`)
+      .then((r) => setLoaded((l) => (l.days[0]?.date === oldest ? { ...l, days: [...r.days, ...l.days] } : l)))
+      .catch(() => {})
+      .finally(() => {
+        busy.current = false;
+      });
+  }, [days, oldest, index.key]);
+
+  const candles = useMemo(() => loaded.days.flatMap((d) => aggregate(d.date, d.bars, Number(tf))), [loaded.days, tf]);
+  const lastDayBars = useMemo(() => (loaded.days.length ? aggregate(loaded.days.at(-1).date, loaded.days.at(-1).bars, Number(tf)).length : 0), [loaded.days, tf]);
   const pos = days && date ? days.indexOf(date) : -1;
-  const first = candles[0];
-  const last = candles.at(-1);
+  const err = mode === "intraday" ? loaded.error : daily.error;
+  const busyNow = mode === "intraday" ? loaded.loading && !candles.length : daily.loading;
 
   return (
     <Card withBorder radius="md" padding="md">
       <Group justify="space-between" mb="sm" wrap="wrap">
-        <SegmentedControl value={mode} onChange={setMode} data={[{ label: "Intraday", value: "intraday" }, { label: "Daily", value: "daily" }]} />
+        <Group gap="sm">
+          <Text fw={600}>{index.label}</Text>
+          <SegmentedControl value={mode} onChange={setMode} data={[{ label: "Intraday", value: "intraday" }, { label: "Daily", value: "daily" }]} />
+        </Group>
         {mode === "intraday" ? (
           <Group gap="xs">
             <Button variant="default" size="xs" disabled={pos <= 0} onClick={() => setDate(days[pos - 1])} aria-label="Previous trading day"><IconChevronLeft size={16} /></Button>
@@ -93,33 +125,23 @@ const IndexView = ({ index }) => {
                 const v = e.currentTarget.value;
                 if (days?.includes(v)) setDate(v);
               }}
-              aria-label="Date"
+              aria-label="Show data up to this date"
             />
             <Button variant="default" size="xs" disabled={pos < 0 || pos >= days.length - 1} onClick={() => setDate(days[pos + 1])} aria-label="Next trading day"><IconChevronRight size={16} /></Button>
             <SegmentedControl size="xs" value={tf} onChange={setTf} data={TFS} />
           </Group>
         ) : (
-          <SegmentedControl size="xs" value={range} onChange={setRange} data={[{ label: "60 days", value: "60" }, { label: "120 days", value: "120" }, { label: "250 days", value: "250" }]} />
+          <SegmentedControl size="xs" value={range} onChange={setRange} data={[{ label: "60 days", value: "60" }, { label: "120 days", value: "120" }, { label: "250 days", value: "250" }, { label: "500 days", value: "500" }]} />
         )}
       </Group>
 
-      {mode === "intraday" && date && !days.includes(date) && <Text size="sm" c="dimmed">Pick a trading day.</Text>}
-      {data.error && <Alert color="red" icon={<IconAlertCircle />}>{data.error}</Alert>}
-      {data.loading && <Center py="xl"><Loader /></Center>}
-      {!data.loading && !data.error && candles.length > 0 && (
-        <>
-          <Group gap="lg" mb="xs">
-            <Text fw={600}>{index.label}</Text>
-            <Text size="sm" c="dimmed">
-              {mode === "intraday" ? fmtDate(date) : `${fmtDate(first.date)} – ${fmtDate(last.date)}`}
-            </Text>
-            <Text size="sm">O {first.open.toFixed(2)}</Text>
-            <Text size="sm">H {Math.max(...candles.map((c) => c.high)).toFixed(2)}</Text>
-            <Text size="sm">L {Math.min(...candles.map((c) => c.low)).toFixed(2)}</Text>
-            <Text size="sm" c={last.close >= first.open ? "green" : "red"} fw={600}>C {last.close.toFixed(2)}</Text>
-          </Group>
-          <MarketChart candles={candles} showVolume={false} daily={mode === "daily"} />
-        </>
+      {err && <Alert color="red" icon={<IconAlertCircle />}>{err}</Alert>}
+      {busyNow && <Center py="xl"><Loader /></Center>}
+      {!err && !busyNow && mode === "intraday" && candles.length > 0 && (
+        <MarketChart candles={candles} resetKey={`i${index.key}-${loaded.key}-${tf}`} initialBars={lastDayBars} hasMore={hasMore} onNeedMore={loadOlder} showVolume={false} />
+      )}
+      {!err && !busyNow && mode === "daily" && daily.candles.length > 0 && (
+        <MarketChart candles={daily.candles} resetKey={`d${index.key}-${range}`} intraday={false} showVolume={false} />
       )}
     </Card>
   );
@@ -189,7 +211,7 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
               {fmtDate(chart.days[0].date)} is the previous expiry day: this contract traded as the next expiry that day.
             </Text>
           )}
-          <MarketChart candles={candles} />
+          <MarketChart candles={candles} resetKey={`o${index.key}-${expiry}-${strike}-${leg}-${day}-${clean}-${tf}`} />
         </>
       )}
     </Card>
