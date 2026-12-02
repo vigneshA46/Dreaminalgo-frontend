@@ -32,6 +32,7 @@ const useDebounced = (value, ms) => {
 
 /* ---------------- index chart ---------------- */
 
+const NONE = [];
 const BLOCK = 5; // trading days loaded at a time while scrolling back
 const WARM_DAILY = 40; // extra daily candles fetched only to seed Heikin Ashi
 
@@ -95,22 +96,23 @@ const IndexView = ({ index }) => {
   const oldest = loaded.days[0]?.date;
 
   // Heikin Ashi only: the five trading days before the loaded ones, used just to seed the calculation
-  const [warmDays, setWarmDays] = useState([]);
+  const [warmDays, setWarmDays] = useState({ key: "", list: [] });
+  const warmKey = `${index.key}:${oldest}`;
   useEffect(() => {
     const i = days && oldest ? days.indexOf(oldest) : -1;
-    if (prefs.candleType !== "heikin" || i <= 0) {
-      setWarmDays([]);
-      return;
-    }
+    if (prefs.candleType !== "heikin" || i <= 0) return;
     let alive = true;
     loadIndexDays(index.key, days, days[i - 1], BLOCK, days.at(-1))
-      .then((list) => alive && setWarmDays(list))
-      .catch(() => alive && setWarmDays([]));
+      .then((list) => alive && setWarmDays({ key: warmKey, list }))
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [days, oldest, prefs.candleType, index.key]);
-  const warmup = useMemo(() => warmDays.flatMap((d) => aggregate(d.date, d.bars, Number(tf))), [warmDays, tf]);
+  }, [days, oldest, prefs.candleType, index.key, warmKey]);
+  const warmup = useMemo(
+    () => (prefs.candleType === "heikin" && warmDays.key === warmKey ? warmDays.list.flatMap((d) => aggregate(d.date, d.bars, Number(tf))) : NONE),
+    [warmDays, warmKey, prefs.candleType, tf]
+  );
   const hasMore = !!days && !!oldest && days.indexOf(oldest) > 0;
 
   // scrolled to the left edge: load the five trading days before the oldest loaded one
