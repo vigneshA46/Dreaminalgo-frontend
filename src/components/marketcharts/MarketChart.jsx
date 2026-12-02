@@ -355,7 +355,7 @@ export const MarketChart = ({ candles, resetKey, intraday = true, showVolume = t
       const { x, y } = local(e);
       const z = zoneOf(x, y);
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && z === "plot") {
-        st.current.offset -= e.deltaX / st.current.spacing; // trackpad sideways scroll
+        st.current.offset += e.deltaX / st.current.spacing; // trackpad sideways scroll
         clampView();
       } else if (z === "price") zoomPrice(Math.exp(e.deltaY * 0.0015), y);
       else zoomTime(Math.exp(-e.deltaY * 0.0015), z === "time" ? plotW() : x);
