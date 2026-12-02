@@ -69,7 +69,8 @@ const niceStep = (range, count) => {
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag;
 };
 
-export const MarketChart = ({ candles, resetKey, intraday = true, showVolume = true, initialBars = 0, onNeedMore, hasMore = false, height = 520, candleType = "candles", indicators = [] }) => {
+const NONE = [];
+export const MarketChart = ({ candles, resetKey, intraday = true, showVolume = true, initialBars = 0, onNeedMore, hasMore = false, height = 520, candleType = "candles", indicators = [], warmup = NONE }) => {
   const wrap = useRef(null);
   const canvas = useRef(null);
   const [legend, setLegend] = useState(null);
@@ -77,7 +78,8 @@ export const MarketChart = ({ candles, resetKey, intraday = true, showVolume = t
 
   const info = useMemo(() => candles.map((c) => parts(c.time)), [candles]);
   const hasVol = showVolume && candles.some((c) => c.volume > 0);
-  const disp = useMemo(() => (candleType === "heikin" ? heikinAshi(candles) : candles), [candles, candleType]);
+  // Heikin Ashi is recursive: run it over earlier candles too, so the first visible bar is already converged
+  const disp = useMemo(() => (candleType === "heikin" ? heikinAshi([...warmup, ...candles]).slice(warmup.length) : candles), [candles, candleType, warmup]);
   const ind = useMemo(() => computeIndicators(candles, indicators, { intraday }), [candles, indicators, intraday]);
   const nP = ind.panels.length;
   const totalH = height + nP * PANEL_H; // the price chart keeps `height`, every panel adds its own block

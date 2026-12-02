@@ -33,6 +33,7 @@ const useDebounced = (value, ms) => {
 /* ---------------- index chart ---------------- */
 
 const BLOCK = 5; // trading days loaded at a time while scrolling back
+const WARM_DAILY = 40; // extra daily candles fetched only to seed Heikin Ashi
 
 const IndexView = ({ index }) => {
   const [days, setDays] = useState(null); // all stored trading days
@@ -77,9 +78,14 @@ const IndexView = ({ index }) => {
     if (!days || mode !== "daily") return;
     let alive = true;
     setDaily((d) => ({ ...d, loading: true, error: null }));
-    const from = days[Math.max(0, days.length - Number(range))];
+    const from = days[Math.max(0, days.length - Number(range) - WARM_DAILY)];
     cached(`daily:${index.key}:${from}:${days.at(-1)}`, () => apiRequest("GET", `${BASE}/${index.key}/daily?from=${from}`), 30 * 60 * 1000)
-      .then((r) => alive && setDaily({ loading: false, error: null, candles: r.candles.map((c) => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4] })) }))
+      .then((r) => {
+        if (!alive) return;
+        const all = r.candles.map((c) => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4] }));
+        const cut = Math.max(0, all.length - Number(range));
+        setDaily({ loading: false, error: null, candles: all.slice(cut), warm: all.slice(0, cut) });
+      })
       .catch((e) => alive && setDaily({ candles: [], loading: false, error: errText(e) }));
     return () => {
       alive = false;
@@ -87,6 +93,24 @@ const IndexView = ({ index }) => {
   }, [days, mode, range, index.key]);
 
   const oldest = loaded.days[0]?.date;
+
+  // Heikin Ashi only: the five trading days before the loaded ones, used just to seed the calculation
+  const [warmDays, setWarmDays] = useState([]);
+  useEffect(() => {
+    const i = days && oldest ? days.indexOf(oldest) : -1;
+    if (prefs.candleType !== "heikin" || i <= 0) {
+      setWarmDays([]);
+      return;
+    }
+    let alive = true;
+    loadIndexDays(index.key, days, days[i - 1], BLOCK, days.at(-1))
+      .then((list) => alive && setWarmDays(list))
+      .catch(() => alive && setWarmDays([]));
+    return () => {
+      alive = false;
+    };
+  }, [days, oldest, prefs.candleType, index.key]);
+  const warmup = useMemo(() => warmDays.flatMap((d) => aggregate(d.date, d.bars, Number(tf))), [warmDays, tf]);
   const hasMore = !!days && !!oldest && days.indexOf(oldest) > 0;
 
   // scrolled to the left edge: load the five trading days before the oldest loaded one
@@ -146,10 +170,10 @@ const IndexView = ({ index }) => {
       {err && <Alert color="red" icon={<IconAlertCircle />}>{err}</Alert>}
       {busyNow && <Center py="xl"><Loader /></Center>}
       {!err && !busyNow && mode === "intraday" && candles.length > 0 && (
-        <MarketChart candles={candles} resetKey={`i${index.key}-${loaded.key}-${tf}`} initialBars={lastDayBars} hasMore={hasMore} onNeedMore={loadOlder} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} />
+        <MarketChart candles={candles} resetKey={`i${index.key}-${loaded.key}-${tf}`} initialBars={lastDayBars} hasMore={hasMore} onNeedMore={loadOlder} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} warmup={warmup} />
       )}
       {!err && !busyNow && mode === "daily" && daily.candles.length > 0 && (
-        <MarketChart candles={daily.candles} resetKey={`d${index.key}-${range}`} intraday={false} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} />
+        <MarketChart candles={daily.candles} warmup={daily.warm} resetKey={`d${index.key}-${range}`} intraday={false} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} />
       )}
     </Card>
   );
@@ -191,6 +215,13 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
     return list.flatMap((d) => aggregate(d.date, d.bars, Number(tf)));
   }, [chart, day, tf]);
 
+  // a single day selected: the days before it still seed Heikin Ashi
+  const warmup = useMemo(() => {
+    if (!chart || day === "all") return [];
+    const i = chart.days.findIndex((d) => d.date === day);
+    return chart.days.slice(Math.max(0, i - 5), Math.max(0, i)).flatMap((d) => aggregate(d.date, d.bars, Number(tf)));
+  }, [chart, day, tf]);
+
   return (
     <Card withBorder radius="md" padding="md">
       <Group justify="space-between" mb="sm" wrap="wrap">
@@ -222,7 +253,7 @@ const OptionChart = ({ index, expiry, strike, leg }) => {
               {fmtDate(chart.days[0].date)} is the previous expiry day: this contract traded as the next expiry that day.
             </Text>
           )}
-          <MarketChart candles={candles} resetKey={`o${index.key}-${expiry}-${strike}-${leg}-${day}-${clean}-${tf}`} candleType={prefs.candleType} indicators={prefs.indicators} />
+          <MarketChart candles={candles} resetKey={`o${index.key}-${expiry}-${strike}-${leg}-${day}-${clean}-${tf}`} candleType={prefs.candleType} indicators={prefs.indicators} warmup={warmup} />
         </>
       )}
     </Card>
