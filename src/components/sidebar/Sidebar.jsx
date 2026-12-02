@@ -19,7 +19,8 @@ import {
   IconPresentationAnalytics,
   IconBrandParsinta,
   IconDeviceImacPlus,
-  IconHistory
+  IconHistory,
+  IconChartCandle
 } from "@tabler/icons-react";
 import classes from "./Sidebar.module.css";
 import dreaminbg from "../../assets/dreaminbg.jpg"
@@ -35,12 +36,13 @@ const menu = [
   //{ label: "Subscriptions", icon: IconFileDescription },
   { label: "Reports", icon: IconReportAnalytics },
   { label: "Backtest", icon: IconHistory },
+  { label: "Market Charts", icon: IconChartCandle, premium: "marketCharts" },
   //{ label: "Create Strategy", icon: IconSquareRoundedPlus },
   { label: "Plans & Pricing", icon: IconCoinRupee},
   { label: "Tutorials", icon: IconBrandParsinta},
 ];
 
-export default function Sidebar({ active, onSelect, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
+export default function Sidebar({ active, onSelect, mobileOpen, setMobileOpen, collapsed, setCollapsed, showMarketCharts = false }) {
 
   
 /* const [collapsed, setCollapsed] = useState(false);
@@ -108,6 +110,7 @@ const toggleSidebar = () => {
     {/* menu */}
     <Box className={classes.menu}>
       {menu.map((item, i) => (
+        (item.premium === "marketCharts" && !showMarketCharts) ? null :
         <Box
           key={i}
           className={`${classes.menuItem} ${active === i ? classes.active : ""}`}

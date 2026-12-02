@@ -5,6 +5,7 @@ import { ActionIcon } from "@mantine/core";
 import { IconMenu2 } from "@tabler/icons-react";
 import { useUser } from "../context/UserContext";
 import { useMediaQuery } from "@mantine/hooks";
+import { apiRequest } from "../utils/api";
 
 
 
@@ -17,6 +18,14 @@ export default function Home() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+
+  // premium: "Market Charts" is only in the menu for users an admin has enabled it for
+  const [marketCharts, setMarketCharts] = useState(false);
+  useEffect(() => {
+    apiRequest("GET", "/api/market-data/access")
+      .then((r) => setMarketCharts(!!r?.allowed))
+      .catch(() => setMarketCharts(false));
+  }, []);
 
 
   {/* <ActionIcon 
@@ -40,6 +49,7 @@ export default function Home() {
     //"/subscriptions",
     "/reports",
     "/backtest",
+    "/market-charts", // menu entry only shown when allowed (see Sidebar)
     //"/create-strategy",
     "/plans",
    "/tutorials"
@@ -64,6 +74,7 @@ export default function Home() {
         setMobileOpen={setMobileOpen}
         collapsed={collapsed}
         setCollapsed={setCollapsed}
+        showMarketCharts={marketCharts}
       />
  <ActionIcon
   onClick={() => setMobileOpen(true)}

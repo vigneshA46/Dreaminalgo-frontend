@@ -1,0 +1,479 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Alert, Badge, Box, Button, Card, Center, Group, Loader, NumberInput, Progress, ScrollArea, SegmentedControl,
+  Select, SimpleGrid, Switch, Table, Tabs, Text, TextInput, ThemeIcon,
+} from "@mantine/core";
+import { IconAlertCircle, IconArrowLeft, IconChartCandle, IconChevronLeft, IconChevronRight, IconLock, IconSearch } from "@tabler/icons-react";
+import dayjs from "dayjs";
+import { apiRequest } from "../../utils/api";
+import { MarketChart, aggregate } from "./MarketChart";
+
+const TFS = [
+  { label: "1m", value: "1" },
+  { label: "3m", value: "3" },
+  { label: "5m", value: "5" },
+  { label: "15m", value: "15" },
+  { label: "30m", value: "30" },
+];
+
+const BASE = "/api/market-data";
+const errText = (e) => (String(e?.message || "").includes("403") ? "Market charts are not enabled for your account." : "Could not load the data. Please try again.");
+const fmtDate = (d) => dayjs(d).format("DD MMM YYYY");
+const useDebounced = (value, ms) => {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+};
+
+/* ---------------- index chart ---------------- */
+
+const IndexView = ({ index }) => {
+  const [days, setDays] = useState(null);
+  const [date, setDate] = useState(null);
+  const [mode, setMode] = useState("intraday");
+  const [tf, setTf] = useState("5");
+  const [range, setRange] = useState("120");
+  const [data, setData] = useState({ loading: true, error: null, bars: null, candles: null });
+
+  useEffect(() => {
+    let alive = true;
+    apiRequest("GET", `${BASE}/${index.key}/days`)
+      .then((r) => {
+        if (!alive) return;
+        setDays(r.days);
+        setDate(r.days.at(-1));
+      })
+      .catch((e) => alive && setData({ loading: false, error: errText(e), bars: null, candles: null }));
+    return () => {
+      alive = false;
+    };
+  }, [index.key]);
+
+  useEffect(() => {
+    if (!days || !date) return;
+    let alive = true;
+    setData((d) => ({ ...d, loading: true, error: null }));
+    const req =
+      mode === "intraday"
+        ? apiRequest("GET", `${BASE}/${index.key}/index-chart?date=${date}`).then((r) => ({ bars: r.bars, candles: null }))
+        : apiRequest("GET", `${BASE}/${index.key}/daily?from=${days[Math.max(0, days.length - Number(range))]}`).then((r) => ({
+            bars: null,
+            candles: r.candles.map((c) => ({ date: c[0], time: "", open: c[1], high: c[2], low: c[3], close: c[4], volume: 0 })),
+          }));
+    req
+      .then((r) => alive && setData({ loading: false, error: null, ...r }))
+      .catch((e) => alive && setData({ loading: false, error: errText(e), bars: null, candles: null }));
+    return () => {
+      alive = false;
+    };
+  }, [days, date, mode, range, index.key]);
+
+  const candles = useMemo(() => (mode === "intraday" && data.bars ? aggregate(date, data.bars, Number(tf)) : data.candles || []), [data, mode, tf, date]);
+  const pos = days && date ? days.indexOf(date) : -1;
+  const first = candles[0];
+  const last = candles.at(-1);
+
+  return (
+    <Card withBorder radius="md" padding="md">
+      <Group justify="space-between" mb="sm" wrap="wrap">
+        <SegmentedControl value={mode} onChange={setMode} data={[{ label: "Intraday", value: "intraday" }, { label: "Daily", value: "daily" }]} />
+        {mode === "intraday" ? (
+          <Group gap="xs">
+            <Button variant="default" size="xs" disabled={pos <= 0} onClick={() => setDate(days[pos - 1])} aria-label="Previous trading day"><IconChevronLeft size={16} /></Button>
+            <TextInput
+              type="date"
+              size="xs"
+              value={date || ""}
+              min={days?.[0]}
+              max={days?.at(-1)}
+              onChange={(e) => {
+                const v = e.currentTarget.value;
+                if (days?.includes(v)) setDate(v);
+              }}
+              aria-label="Date"
+            />
+            <Button variant="default" size="xs" disabled={pos < 0 || pos >= days.length - 1} onClick={() => setDate(days[pos + 1])} aria-label="Next trading day"><IconChevronRight size={16} /></Button>
+            <SegmentedControl size="xs" value={tf} onChange={setTf} data={TFS} />
+          </Group>
+        ) : (
+          <SegmentedControl size="xs" value={range} onChange={setRange} data={[{ label: "60 days", value: "60" }, { label: "120 days", value: "120" }, { label: "250 days", value: "250" }]} />
+        )}
+      </Group>
+
+      {mode === "intraday" && date && !days.includes(date) && <Text size="sm" c="dimmed">Pick a trading day.</Text>}
+      {data.error && <Alert color="red" icon={<IconAlertCircle />}>{data.error}</Alert>}
+      {data.loading && <Center py="xl"><Loader /></Center>}
+      {!data.loading && !data.error && candles.length > 0 && (
+        <>
+          <Group gap="lg" mb="xs">
+            <Text fw={600}>{index.label}</Text>
+            <Text size="sm" c="dimmed">
+              {mode === "intraday" ? fmtDate(date) : `${fmtDate(first.date)} – ${fmtDate(last.date)}`}
+            </Text>
+            <Text size="sm">O {first.open.toFixed(2)}</Text>
+            <Text size="sm">H {Math.max(...candles.map((c) => c.high)).toFixed(2)}</Text>
+            <Text size="sm">L {Math.min(...candles.map((c) => c.low)).toFixed(2)}</Text>
+            <Text size="sm" c={last.close >= first.open ? "green" : "red"} fw={600}>C {last.close.toFixed(2)}</Text>
+          </Group>
+          <MarketChart candles={candles} showVolume={false} daily={mode === "daily"} />
+        </>
+      )}
+    </Card>
+  );
+};
+
+/* ---------------- option chart of one expiry / leg / strike ---------------- */
+
+const OptionChart = ({ index, expiry, strike, leg }) => {
+  const [clean, setClean] = useState(true);
+  const [tf, setTf] = useState("1");
+  const [day, setDay] = useState("all");
+  const [data, setData] = useState({ loading: true, error: null, chart: null });
+
+  useEffect(() => {
+    let alive = true;
+    setData({ loading: true, error: null, chart: null });
+    setDay("all");
+    apiRequest("GET", `${BASE}/${index.key}/option-chart?expiry=${expiry}&strike=${strike}&leg=${leg}&clean=${clean ? 1 : 0}`)
+      .then((chart) => alive && setData({ loading: false, error: null, chart }))
+      .catch((e) =>
+        alive &&
+        setData({
+          loading: false,
+          error: String(e?.message || "").includes("404") ? `No ${leg} ${strike} data for this expiry.` : errText(e),
+          chart: null,
+        })
+      );
+    return () => {
+      alive = false;
+    };
+  }, [index.key, expiry, strike, leg, clean]);
+
+  const chart = data.chart;
+  const candles = useMemo(() => {
+    if (!chart) return [];
+    const list = day === "all" ? chart.days : chart.days.filter((d) => d.date === day);
+    return list.flatMap((d) => aggregate(d.date, d.bars, Number(tf)));
+  }, [chart, day, tf]);
+
+  return (
+    <Card withBorder radius="md" padding="md">
+      <Group justify="space-between" mb="sm" wrap="wrap">
+        <Group gap="xs">
+          <Text fw={600}>{index.label} {strike} {leg}</Text>
+          <Badge variant="light">{expiry === "current" ? "Running expiry" : `Expiry ${fmtDate(expiry)}`}</Badge>
+        </Group>
+        <Group gap="md">
+          <Switch size="xs" checked={clean} onChange={(e) => setClean(e.currentTarget.checked)} label="Hide no-trade bars" />
+          <SegmentedControl size="xs" value={tf} onChange={setTf} data={TFS} />
+        </Group>
+      </Group>
+
+      {data.error && <Alert color="red" icon={<IconAlertCircle />}>{data.error}</Alert>}
+      {data.loading && <Center py="xl"><Loader /></Center>}
+      {chart && (
+        <>
+          <ScrollArea type="auto" mb="xs">
+            <SegmentedControl
+              size="xs"
+              value={day}
+              onChange={setDay}
+              data={[{ label: "All days", value: "all" }, ...chart.days.map((d) => ({ label: dayjs(d.date).format("ddd DD MMM"), value: d.date }))]}
+            />
+          </ScrollArea>
+          {chart.days.some((d) => d.contract === "next") && (
+            <Text size="xs" c="dimmed" mb="xs">
+              {fmtDate(chart.days[0].date)} is the previous expiry day: this contract traded as the next expiry that day.
+            </Text>
+          )}
+          <MarketChart candles={candles} />
+        </>
+      )}
+    </Card>
+  );
+};
+
+/* ---------------- options: search + expiries + strike pick ---------------- */
+
+const PAGE = 15;
+
+const OptionsView = ({ index }) => {
+  const [strikeText, setStrikeText] = useState("");
+  const [legFilter, setLegFilter] = useState("ALL");
+  const strikeQ = useDebounced(strikeText, 500);
+  const [res, setRes] = useState({ loading: true, error: null, expiries: [], search: null });
+  const [shown, setShown] = useState(PAGE);
+  const [sel, setSel] = useState(null); // { expiry, leg, strike }
+  const [strikes, setStrikes] = useState({ loading: false, info: null });
+
+  const searching = strikeQ !== "" && Number(strikeQ) > 0;
+
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    const load = (first) => {
+      if (first) setRes((r) => ({ ...r, loading: true, error: null }));
+      const q = searching ? `?strike=${Number(strikeQ)}${legFilter !== "ALL" ? `&leg=${legFilter}` : ""}` : "";
+      apiRequest("GET", `${BASE}/${index.key}/expiries${q}`)
+        .then((r) => {
+          if (!alive) return;
+          setRes({ loading: false, error: null, expiries: r.expiries, search: r.search });
+          if (r.search && !r.search.ready) timer = setTimeout(() => load(false), 4000); // strike index still building
+        })
+        .catch((e) => alive && setRes({ loading: false, error: errText(e), expiries: [], search: null }));
+    };
+    load(true);
+    setShown(PAGE);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [index.key, strikeQ, legFilter, searching]);
+
+  const pick = (g) => {
+    const wantLeg = legFilter !== "ALL" ? legFilter : g.legs?.[0] || "CE";
+    setSel({ expiry: g.expiry, leg: wantLeg, strike: searching ? Number(strikeQ) : null });
+    setStrikes({ loading: true, info: null });
+    apiRequest("GET", `${BASE}/${index.key}/expiries/${g.expiry}/strikes`)
+      .then((info) => {
+        setStrikes({ loading: false, info });
+        setSel((s) => {
+          if (!s || s.expiry !== g.expiry || s.strike) return s;
+          const list = info[s.leg];
+          return { ...s, strike: list[Math.floor(list.length / 2)]?.strike ?? null }; // nearest to the middle of the range
+        });
+      })
+      .catch(() => setStrikes({ loading: false, info: null }));
+  };
+
+  const legList = strikes.info && sel ? strikes.info[sel.leg] : [];
+
+  return (
+    <Box>
+      <Card withBorder radius="md" padding="md" mb="md">
+        <Group align="flex-end" wrap="wrap">
+          <NumberInput
+            label="Strike price"
+            placeholder="e.g. 25000"
+            min={0}
+            step={50}
+            hideControls
+            value={strikeText === "" ? "" : Number(strikeText)}
+            onChange={(v) => setStrikeText(v === "" || v === null ? "" : String(v))}
+            leftSection={<IconSearch size={16} />}
+            w={190}
+          />
+          <Box>
+            <Text size="sm" fw={500} mb={4}>Option leg</Text>
+            <SegmentedControl value={legFilter} onChange={setLegFilter} data={[{ label: "Both", value: "ALL" }, { label: "CE (Call)", value: "CE" }, { label: "PE (Put)", value: "PE" }]} />
+          </Box>
+          {strikeText !== "" && <Button variant="subtle" onClick={() => setStrikeText("")}>Clear</Button>}
+        </Group>
+        <Text size="xs" c="dimmed" mt="xs">
+          {searching ? `Expiries that traded the ${strikeQ} strike` : "Leave the strike empty to browse every expiry, or type a strike to see only the expiries that have it."}
+        </Text>
+        {searching && res.search && !res.search.ready && (
+          <Box mt="xs">
+            <Text size="xs" c="orange">Indexing strikes ({res.search.done}/{res.search.total}). The list fills in as it goes.</Text>
+            <Progress value={(res.search.done / Math.max(1, res.search.total)) * 100} size="xs" mt={4} animated />
+          </Box>
+        )}
+      </Card>
+
+      {res.error && <Alert color="red" icon={<IconAlertCircle />} mb="md">{res.error}</Alert>}
+      {res.loading && <Center py="xl"><Loader /></Center>}
+
+      {!res.loading && !res.error && (
+        <SimpleGrid cols={{ base: 1, md: sel ? 2 : 1 }} spacing="md">
+          <Card withBorder radius="md" padding="sm">
+            <Text size="sm" fw={600} mb="xs">{res.expiries.length} expiries</Text>
+            {res.expiries.length === 0 ? (
+              <Text size="sm" c="dimmed" p="sm">{searching && res.search && !res.search.ready ? "Searching…" : "No expiry has data for this strike."}</Text>
+            ) : (
+              <ScrollArea.Autosize mah={sel ? 520 : 640}>
+                <Table highlightOnHover verticalSpacing={6}>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Expiry</Table.Th>
+                      <Table.Th>Days stored</Table.Th>
+                      {searching && <Table.Th>Legs</Table.Th>}
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {res.expiries.slice(0, shown).map((g) => (
+                      <Table.Tr key={g.expiry} onClick={() => pick(g)} style={{ cursor: "pointer", background: sel?.expiry === g.expiry ? "var(--mantine-color-blue-light)" : undefined }}>
+                        <Table.Td>
+                          {g.pending ? <Text size="sm">Running expiry</Text> : <Text size="sm">{dayjs(g.expiry).format("ddd, DD MMM YYYY")}</Text>}
+                          <Text size="xs" c="dimmed">{fmtDate(g.from)} – {fmtDate(g.to)}</Text>
+                        </Table.Td>
+                        <Table.Td>{searching ? g.legs.map((l) => g.strikeDays[l].length).join(" / ") : g.days}</Table.Td>
+                        {searching && (
+                          <Table.Td>
+                            <Group gap={4}>{g.legs.map((l) => <Badge key={l} size="sm" color={l === "CE" ? "green" : "red"} variant="light">{l}</Badge>)}</Group>
+                          </Table.Td>
+                        )}
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+                {shown < res.expiries.length && (
+                  <Center py="xs"><Button variant="subtle" size="xs" onClick={() => setShown((s) => s + PAGE * 2)}>Show more</Button></Center>
+                )}
+              </ScrollArea.Autosize>
+            )}
+          </Card>
+
+          {sel && (
+            <Card withBorder radius="md" padding="md">
+              <Text size="sm" fw={600} mb="xs">
+                {sel.expiry === "current" ? "Running expiry" : `Expiry ${fmtDate(sel.expiry)}`}
+              </Text>
+              {strikes.loading && <Loader size="sm" />}
+              {strikes.info && (
+                <>
+                  <Group align="flex-end" wrap="wrap">
+                    <SegmentedControl
+                      value={sel.leg}
+                      onChange={(leg) => {
+                        const list = strikes.info[leg];
+                        const keep = list.some((s) => s.strike === sel.strike);
+                        setSel({ ...sel, leg, strike: keep ? sel.strike : list[Math.floor(list.length / 2)]?.strike ?? null });
+                      }}
+                      data={[{ label: "CE (Call)", value: "CE" }, { label: "PE (Put)", value: "PE" }]}
+                    />
+                    <Select
+                      label="Strike"
+                      searchable
+                      allowDeselect={false}
+                      w={200}
+                      data={legList.map((s) => ({ value: String(s.strike), label: `${s.strike}  ·  ${s.days}d` }))}
+                      value={sel.strike ? String(sel.strike) : null}
+                      onChange={(v) => setSel({ ...sel, strike: Number(v) })}
+                      nothingFoundMessage="No such strike"
+                    />
+                  </Group>
+                  <Text size="xs" c="dimmed" mt="xs">
+                    {strikes.info.CE.length + strikes.info.PE.length > 0 ? `Spot ranged ${strikes.info.spotLow?.toFixed(0)} – ${strikes.info.spotHigh?.toFixed(0)} this expiry. The number after the strike is how many of the ${strikes.info.totalDays} days have its data.` : ""}
+                  </Text>
+                </>
+              )}
+            </Card>
+          )}
+        </SimpleGrid>
+      )}
+
+      {sel?.strike && (
+        <Box mt="md">
+          <OptionChart index={index} expiry={sel.expiry} strike={sel.strike} leg={sel.leg} />
+        </Box>
+      )}
+    </Box>
+  );
+};
+
+/* ---------------- page ---------------- */
+
+const MarketCharts = () => {
+  const [state, setState] = useState({ loading: true, allowed: false, indices: [], error: null });
+  const [index, setIndex] = useState(null);
+  const [tab, setTab] = useState("index");
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const a = await apiRequest("GET", `${BASE}/access`);
+        if (!a.allowed) return alive && setState({ loading: false, allowed: false, indices: [], error: null });
+        const r = await apiRequest("GET", `${BASE}/indices`);
+        alive && setState({ loading: false, allowed: true, indices: r.indices, error: null });
+      } catch {
+        alive && setState({ loading: false, allowed: false, indices: [], error: "Could not load market charts. Please refresh." });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (state.loading) return <Center py="xl"><Loader /></Center>;
+
+  if (state.error) return <Box p="md"><Alert color="red" icon={<IconAlertCircle />}>{state.error}</Alert></Box>;
+
+  if (!state.allowed) {
+    return (
+      <Box p="md">
+        <Text size="xl" fw={700} mb="lg">Market Charts</Text>
+        <Card withBorder radius="md" padding="xl" maw={560}>
+          <Group gap="md" wrap="nowrap" align="flex-start">
+            <ThemeIcon size={42} radius="md" variant="light" color="gray"><IconLock size={22} /></ThemeIcon>
+            <div>
+              <Text fw={600}>Premium feature</Text>
+              <Text size="sm" c="dimmed">Market charts are not enabled for your account. Contact support to get access.</Text>
+            </div>
+          </Group>
+        </Card>
+      </Box>
+    );
+  }
+
+  return (
+    <Box p="md">
+      <Group justify="space-between" mb="lg" wrap="wrap">
+        <div>
+          <Text size="xl" fw={700}>Market Charts</Text>
+          <Text size="sm" c="dimmed">Explore the stored 1-minute index and option data</Text>
+        </div>
+        {index && (
+          <Button variant="default" leftSection={<IconArrowLeft size={16} />} onClick={() => setIndex(null)}>All indices</Button>
+        )}
+      </Group>
+
+      {!index && (
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg">
+          {state.indices.map((i) => (
+            <Card
+              key={i.key}
+              withBorder
+              radius="md"
+              padding="lg"
+              style={{ cursor: i.available ? "pointer" : "not-allowed", opacity: i.available ? 1 : 0.6 }}
+              onClick={() => {
+                if (!i.available) return;
+                setIndex(i);
+                setTab("index");
+              }}
+            >
+              <Group justify="space-between" mb="sm">
+                <ThemeIcon size={42} radius="md" variant="light"><IconChartCandle size={24} /></ThemeIcon>
+                {!i.available && <Badge color="gray" variant="light">Coming soon</Badge>}
+              </Group>
+              <Text fw={600} mb={4}>{i.label}</Text>
+              <Text size="sm" c="dimmed">
+                {i.available ? `${fmtDate(i.from)} – ${fmtDate(i.to)} · ${i.days} trading days` : "Data is not available yet"}
+              </Text>
+            </Card>
+          ))}
+        </SimpleGrid>
+      )}
+
+      {index && (
+        <>
+          <Text fw={600} size="lg" mb="sm">{index.label}</Text>
+          <Tabs value={tab} onChange={setTab} keepMounted={false}>
+            <Tabs.List mb="md">
+              <Tabs.Tab value="index">Index chart</Tabs.Tab>
+              <Tabs.Tab value="options">Options</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="index"><IndexView index={index} /></Tabs.Panel>
+            <Tabs.Panel value="options"><OptionsView index={index} /></Tabs.Panel>
+          </Tabs>
+        </>
+      )}
+    </Box>
+  );
+};
+
+export default MarketCharts;

@@ -32,6 +32,7 @@ import ChangePassword from './components/ChangePassword.jsx';
 import Flatradecallback from './components/Flartradecallback.jsx';
 import Backtest from './components/backtest/Backtest.jsx';
 import BacktestStrategy from './components/backtest/BacktestStrategy.jsx';
+import MarketCharts from './components/marketcharts/MarketCharts.jsx';
 
 
 function App() {
@@ -92,6 +93,7 @@ function App() {
             <Route path="changepassword" element={<ChangePassword />} />
             <Route path="backtest" element={<Backtest />} />
             <Route path="backtest/:key" element={<BacktestStrategy />} />
+            <Route path="market-charts" element={<MarketCharts />} />
 
           </Route>
 
