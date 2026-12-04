@@ -89,7 +89,7 @@ export const TargetsReachedPanel = ({ byTargetsHit }) => {
   );
 };
 
-/** The option's 5-min candles with the Supertrend (10, 3) value and trend, flips, and the trades on their candles. */
+/** The option's candles with the Supertrend value and trend, flips, and the trades on their candles. */
 export const SupertrendPanel = ({ supertrend, trades = [] }) => {
   if (!supertrend?.CE?.length) return null;
   const marks = (side, c) => {
@@ -103,10 +103,10 @@ export const SupertrendPanel = ({ supertrend, trades = [] }) => {
   return (
     <Paper withBorder radius="md" p="md">
       <Text fw={600} mb={2}>
-        Supertrend (10, 3)
+        Supertrend ({supertrend.params?.period ?? 10}, {supertrend.params?.factor ?? 3})
       </Text>
       <Text size="xs" c="dimmed" mb="sm">
-        5-min candles of each option. The only exit is the trend turning from buy to sell on a candle close; the filled price is the next tick.
+        {supertrend.params?.tf ?? 5}-min candles of each option. The only Supertrend exit is the trend turning from buy to sell on a candle close; the filled price is the next tick.
         {supertrend.warmup?.CE ? ` Warmed up on ${supertrend.warmup.CE.candles} (CE) / ${supertrend.warmup.PE?.candles ?? 0} (PE) previous-day candles.` : ""}
       </Text>
       <Tabs defaultValue="CE" keepMounted={false}>

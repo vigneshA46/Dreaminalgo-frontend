@@ -19,7 +19,9 @@ import { FIRST_CANDLE_LINE_VIEW } from "./firstCandleLineConfig";
 import { RSI_EMA_VIEW } from "./rsiEmaConfig";
 import { RANGE_LINES_VIEW } from "./rangeLinesConfig";
 import { DayLimitOptionsForm } from "./DayLimitOptionsForm";
-import { DAY_LIMIT_DEFAULT_OPTIONS, dayLimitOptionsValid } from "./dayLimitOptions";
+import { LevelBreakoutOptionsForm } from "./LevelBreakoutOptionsForm";
+import { LEVEL_BREAKOUT_DEFAULT_OPTIONS, levelBreakoutOptionsValid } from "./levelBreakoutOptions";
+import { DAY_LIMIT_DEFAULT_OPTIONS } from "./dayLimitOptions";
 import { SdFibOptionsForm } from "./SdFibOptionsForm";
 import { BearishOptionsForm } from "./BearishOptionsForm";
 import { BEARISH_DEFAULT_OPTIONS, bearishOptionsValid } from "./bearishOptions";
@@ -185,12 +187,13 @@ const NIFTY_OPTION_PIVOT_FIXED_TARGET = {
 // ---------- nifty_option_level_breakout ----------
 const NIFTY_OPTION_LEVEL_BREAKOUT = {
   subtitle:
-    "ATM from NIFTY 09:15 close. range = prev-day (H − L) × 26.11%, buy above = open + range, T1–T11 every range. " +
-    "5-min close above buy above → buy 1 lot. The only exit is the Supertrend (10, 3) of the option's 5-min chart turning sell (square off 15:14). Optional day MTM target / SL (points or rupees) and an option-gap shift of every level. Pick one date or a range; a range shows overall analysis with one dropdown per day.",
+    "NIFTY CE + PE, one strike each fixed all day (ATM / ITM / OTM or by premium, picked at 09:16). range = prev-day (H − L) × 26.11%, buy above = open + range, T1–T11 every range. " +
+    "Settings: entry and exit timeframes, Supertrend scale, entry level (buy above or T1–T11), candle-close and / or tick (level + 8) entry, retest, target level (reached = that option is done for the day), no-trade weekdays, day MTM target / SL and an option-gap shift. " +
+    "Exit: the option's Supertrend turning sell (square off 15:14). Pick one date or a range; a range shows overall analysis with one dropdown per day.",
   dateRange: true,
-  defaultOptions: DAY_LIMIT_DEFAULT_OPTIONS,
-  OptionsForm: DayLimitOptionsForm,
-  optionsValid: dayLimitOptionsValid,
+  defaultOptions: LEVEL_BREAKOUT_DEFAULT_OPTIONS,
+  OptionsForm: LevelBreakoutOptionsForm,
+  optionsValid: levelBreakoutOptionsValid,
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
@@ -202,7 +205,7 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "ATM strike", value: day.atmStrike ?? "-", sub: `NIFTY ${day.niftyAtSelect ?? "-"} at 09:15 close` },
+    { label: "Strikes", value: `${day.strikes?.CE ?? day.atmStrike ?? "-"} / ${day.strikes?.PE ?? day.atmStrike ?? "-"}`, sub: `CE / PE · NIFTY ${day.niftyAtSelect ?? "-"} at 09:15 close` },
   ],
 
   tradeColumns: [
@@ -210,7 +213,19 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
     { header: "Strike", render: (t) => <Text size="sm" fw={600}>{t.strike}</Text> },
     { header: "Entry", render: (t) => <PriceTime price={t.entryPrice} time={t.entryTime} /> },
     { header: "Exit", render: (t) => <PriceTime price={t.exitPrice} time={t.exitTime} /> },
-    { header: "Buy above", render: (t) => t.buyAbove },
+    {
+      header: "Entry type",
+      render: (t) => (
+        <>
+          <Badge size="xs" variant="light" color={t.entryType === "TICK" ? "grape" : t.entryType === "RETEST" ? "orange" : "blue"}>
+            {t.entryType ?? "CANDLE"}
+          </Badge>
+          <Text size="xs" c="dimmed">
+            {t.levelName ?? "BUY ABOVE"} {t.levelPrice ?? t.buyAbove}
+          </Text>
+        </>
+      ),
+    },
     {
       header: "Supertrend",
       render: (t) => (
