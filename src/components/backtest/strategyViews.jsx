@@ -12,7 +12,7 @@ import { HullCandlesPanel } from "./HullCandlesPanel";
 import { HullOptionsForm } from "./HullOptionsForm";
 import { HULL_DEFAULT_OPTIONS, hullOptionsValid } from "./hullOptions";
 import { EmaCandlesPanel } from "./EmaCandlesPanel";
-import { EmaOptionsForm, EmaRejectionOptionsForm, EmaSupertrendOptionsForm, SupertrendEma1minOptionsForm, PivotCumOptionsForm } from "./EmaOptionsForm";
+import { EmaOptionsForm, EmaRejectionOptionsForm, EmaSupertrendOptionsForm, SupertrendEma1minOptionsForm } from "./EmaOptionsForm";
 import { SdLevelsPanel, SdSupertrendPanel } from "./SdFibPanels";
 import { FUTURES_PIVOT_VWAP_VIEW } from "./futuresPivotConfig";
 import { FIRST_CANDLE_LINE_VIEW } from "./firstCandleLineConfig";
@@ -21,8 +21,10 @@ import { RANGE_LINES_VIEW } from "./rangeLinesConfig";
 import { DayLimitOptionsForm } from "./DayLimitOptionsForm";
 import { DAY_LIMIT_DEFAULT_OPTIONS, dayLimitOptionsValid } from "./dayLimitOptions";
 import { SdFibOptionsForm } from "./SdFibOptionsForm";
+import { PivotBasedOptionsForm } from "./PivotBasedOptionsForm";
+import { PIVOT_BASED_DEFAULT_OPTIONS, pivotBasedOptionsValid } from "./pivotBasedOptions";
 import { SDFIB_DEFAULT_OPTIONS, sdFibOptionsValid } from "./sdFibOptions";
-import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, PIVOT_CUM_DEFAULT_OPTIONS, emaOptionsValid } from "./emaOptions";
+import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, emaOptionsValid } from "./emaOptions";
 
 /*
  * How each backtest's result is shown (stat tiles, trade-table columns, extra panels).
@@ -32,17 +34,17 @@ import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, PIVOT_CUM_DEFAULT_OPTIONS, e
 // ---------- pivot_option_buying_cum ----------
 const PIVOT_OPTION_BUYING_CUM = {
   subtitle:
-    "Pivot option buying with cumulative side targets on Dhan expired-options 1-minute data. Pick one date or a range (a range shows overall analysis with one dropdown per day). The candle timeframe sets the option candles the candle-close entry and stop loss read; day MTM target and SL can each be switched on or off (SL default −₹13,000).",
+    "Pivot option buying on the previous day's (or the day before's) pivot levels P, R1–R3, S1–S3. Trade the options on their own charts, or take the signals from the NIFTY chart (close above a pivot buys a CE, close below buys a PE). Settings: candle timeframe, strike (ATM / ITM / OTM or by LTP), strike change, pivot buffer entry, close / tick stop loss, per-trade SL and target (fixed or recover loss), cumulative side target, re-arm, lots (start, max, +N after every M stops), trailing SL (points, money or Heikin Ashi), EMA / VWAP confirmation and day MTM target / SL. The defaults are the old cumulative strategy. Pick one date or a range.",
   dateRange: true,
-  defaultOptions: PIVOT_CUM_DEFAULT_OPTIONS,
-  OptionsForm: PivotCumOptionsForm,
-  optionsValid: emaOptionsValid,
+  defaultOptions: PIVOT_BASED_DEFAULT_OPTIONS,
+  OptionsForm: PivotBasedOptionsForm,
+  optionsValid: pivotBasedOptionsValid,
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
     { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
     { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
-    { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} SL` },
+    { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} pivot SL${day.trailExits || day.tradeStops ? ` · ${(day.trailExits || 0) + (day.tradeStops || 0)} trail / trade SL` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
@@ -58,8 +60,10 @@ const PIVOT_OPTION_BUYING_CUM = {
     { header: "Entry", render: (t) => <PriceTime price={t.entryPrice} time={t.entryTime} /> },
     { header: "Exit", render: (t) => <PriceTime price={t.exitPrice} time={t.exitTime} /> },
     { header: "Pivot", render: (t) => t.pivot },
+    { header: "Entry", render: (t) => <Text size="xs">{t.entryType === "TICK" ? "tick" : "candle close"}</Text> },
     { header: "Entry reason", wrap: true, render: (t) => <Text size="xs">{t.entryReason}</Text> },
     { header: "Exit type", wrap: true, render: (t) => <ExitCell t={t} /> },
+    { header: "Points", align: "right", render: (t) => <Text size="sm" c={pnlColor(t.points)}>{t.points}</Text> },
     { header: "P&L", align: "right", render: (t) => <Text size="sm" fw={700} c={pnlColor(t.pnl)}>{inr(t.pnl)}</Text> },
     { header: "Side P&L", align: "right", render: (t) => <Text size="sm" c={pnlColor(t.sidePnlAfter)}>{inr(t.sidePnlAfter)}</Text> },
   ],
