@@ -29,6 +29,8 @@ import { PivotBasedOptionsForm } from "./PivotBasedOptionsForm";
 import { RangeTracingOptionsForm } from "./RangeTracingOptionsForm";
 import { RANGE_TRACING_DEFAULT_OPTIONS, rangeTracingOptionsValid } from "./rangeTracingOptions";
 import { SupertrendOptionsForm } from "./SupertrendOptionsForm";
+import { HeikinAshiOptionsForm } from "./HeikinAshiOptionsForm";
+import { HEIKIN_ASHI_DEFAULT_OPTIONS, heikinAshiOptionsValid } from "./heikinAshiOptions";
 import { SUPERTREND_DEFAULT_OPTIONS, supertrendOptionsValid } from "./supertrendOptions";
 import { ReversalLevelsOptionsForm } from "./ReversalLevelsOptionsForm";
 import { REVERSAL_LEVELS_DEFAULT_OPTIONS, reversalLevelsOptionsValid } from "./reversalLevelsOptions";
@@ -119,6 +121,44 @@ const RANGE_TRACING_STRATEGY = {
   ],
 
   extraPanels: (day) => <RangePanel range={day.range} />,
+};
+
+// ---------- nifty_heikin_ashi_option_buying ----------
+const NIFTY_HEIKIN_ASHI_OPTION_BUYING = {
+  subtitle:
+    "Intraday option buying on the Heikin Ashi candles of the NIFTY index: a green candle buys a CE, a red candle buys a PE (1 lot, strike chosen at entry). The stop is the signal candle's low (CE) / high (PE) and moves with each next candle, never backwards. Trade start and square-off time, day MTM target / SL. Pick one date or a range.",
+  dateRange: true,
+  defaultOptions: HEIKIN_ASHI_DEFAULT_OPTIONS,
+  OptionsForm: HeikinAshiOptionsForm,
+  optionsValid: heikinAshiOptionsValid,
+
+  stats: (day, result) => [
+    { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
+    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: "Trades", value: day.totalTrades, sub: `${day.stopLosses} candle stop` },
+    {
+      label: "Win rate",
+      value: `${result.summary?.winRatePct ?? 0}%`,
+      sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
+    },
+    { label: "Profit factor", value: result.summary?.profitFactor ?? "-", sub: "before charges and slippage" },
+  ],
+
+  tradeColumns: [
+    { header: "Side", render: (t) => <SideBadge side={t.side} /> },
+    { header: "Strike", render: (t) => <Text size="sm" fw={600}>{t.strike}</Text> },
+    { header: "Lot (qty)", render: (t) => `${t.lot} (${t.quantity})` },
+    { header: "Entry", render: (t) => <PriceTime price={t.entryPrice} time={t.entryTime} /> },
+    { header: "Exit", render: (t) => <PriceTime price={t.exitPrice} time={t.exitTime} /> },
+    { header: "First stop (NIFTY)", align: "right", render: (t) => t.initialStop },
+    { header: "Stop at exit", align: "right", render: (t) => t.stopAtExit },
+    { header: "Entry reason", wrap: true, render: (t) => <Text size="xs">{t.entryReason}</Text> },
+    { header: "Exit type", wrap: true, render: (t) => <ExitCell t={t} /> },
+    { header: "Points", align: "right", render: (t) => <Text size="sm" c={pnlColor(t.points)}>{t.points}</Text> },
+    { header: "P&L", align: "right", render: (t) => <Text size="sm" fw={700} c={pnlColor(t.pnl)}>{inr(t.pnl)}</Text> },
+    { header: "Side P&L", align: "right", render: (t) => <Text size="sm" c={pnlColor(t.sidePnlAfter)}>{inr(t.sidePnlAfter)}</Text> },
+  ],
 };
 
 // ---------- nifty_supertrend_option_buying ----------
@@ -1007,6 +1047,7 @@ export const STRATEGY_VIEWS = {
   pivot_option_buying_cum: PIVOT_OPTION_BUYING_CUM,
   range_tracing_strategy: RANGE_TRACING_STRATEGY,
   nifty_supertrend_option_buying: NIFTY_SUPERTREND_OPTION_BUYING,
+  nifty_heikin_ashi_option_buying: NIFTY_HEIKIN_ASHI_OPTION_BUYING,
   nifty_reversal_levels_option_buying: NIFTY_REVERSAL_LEVELS_OPTION_BUYING,
   nifty_option_pivot_buffer: NIFTY_OPTION_PIVOT_BUFFER,
   nifty_option_pivot_fixed_target: NIFTY_OPTION_PIVOT_FIXED_TARGET,
