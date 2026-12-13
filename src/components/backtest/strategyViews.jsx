@@ -85,7 +85,7 @@ const PIVOT_OPTION_BUYING_CUM = {
 // ---------- range_tracing_strategy ----------
 const RANGE_TRACING_STRATEGY = {
   subtitle:
-    "Range breakout on CE / PE options. The range is drawn once a day from a candle (start + timeframe) or a time window, from its high / low, open / close or a single value (close, open, high, low); nothing trades before it is complete. Option mode: each option on its own chart, buying a break above its range. Index mode: a break above the NIFTY range buys a CE, a break below buys a PE (strike chosen at entry). Entry on a candle close and / or a tick beyond the line (buffer), stop on the other line or the broken line (close / tick), per-trade SL and target (fixed or recover loss), re-arm, lots (+N after M stops or targets), trailing (points / money / Heikin Ashi), EMA / VWAP confirmation, no-entry time ranges, no-trade weekdays and day MTM target / SL. Pick one date or a range.",
+    "Range breakout on CE / PE options. The range is drawn once a day from a candle (start + timeframe) or a time window, from its high / low, open / close or a single value (close, open, high, low); nothing trades before it is complete. Option mode: each option on its own chart, buying a break above its range. Index mode: a break above the NIFTY range buys a CE, a break below buys a PE (strike chosen at entry). Normal or Heikin Ashi candles (or no range: the candle colour alone). Entry on a candle close and / or a tick beyond the line (buffer), stop on the other line or the broken line (close / tick), per-trade SL and target (fixed or recover loss), re-arm, lots (+N after M stops or targets), trailing (points / money / Heikin Ashi), Supertrend / RSI / Hull / EMA / VWAP confirmation, candle-low trailing, colour change exit, per-side limits, trade start / square-off time, no-entry time ranges, no-trade weekdays and day MTM target / SL. Pick one date or a range.",
   dateRange: true,
   defaultOptions: RANGE_TRACING_DEFAULT_OPTIONS,
   OptionsForm: RangeTracingOptionsForm,
@@ -95,7 +95,7 @@ const RANGE_TRACING_STRATEGY = {
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
     { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
     { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
-    { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} range SL${day.trailExits || day.tradeStops ? ` · ${(day.trailExits || 0) + (day.tradeStops || 0)} trail / trade SL` : ""}` },
+    { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} range SL${day.colourExits ? ` · ${day.colourExits} colour` : ""}${day.trailExits || day.tradeStops ? ` · ${(day.trailExits || 0) + (day.tradeStops || 0)} trail / trade SL` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
