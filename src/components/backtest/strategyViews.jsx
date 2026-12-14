@@ -126,7 +126,7 @@ const RANGE_TRACING_STRATEGY = {
 // ---------- nifty_heikin_ashi_option_buying ----------
 const NIFTY_HEIKIN_ASHI_OPTION_BUYING = {
   subtitle:
-    "Intraday option buying on Heikin Ashi candles, signals from each option's own chart or from the NIFTY chart: a green candle with open = low buys at the next candle's open (index chart PE: red with open = high). Stop on the wick of the last opposite candle of that kind, and that candle again exits. Trades per day / side, indicator confirmation, target, trailing, day MTM target / SL. Pick one date or a range.",
+    "Intraday option buying on Heikin Ashi candles, signals from each option's own chart or from the NIFTY chart: a green candle with open = low buys at the next candle's open (index chart PE: red with open = high). Stop on the wick of the last opposite candle of that kind, and that candle again exits. Optional range breakout filter, trades per day / side, indicator confirmation, per-trade SL and target, trailing, day MTM target / SL. Pick one date or a range.",
   dateRange: true,
   defaultOptions: HEIKIN_ASHI_DEFAULT_OPTIONS,
   OptionsForm: HeikinAshiOptionsForm,
@@ -136,7 +136,7 @@ const NIFTY_HEIKIN_ASHI_OPTION_BUYING = {
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
     { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
     { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
-    { label: "Trades", value: day.totalTrades, sub: `${day.stopLosses} stop loss` },
+    { label: "Trades", value: day.totalTrades, sub: `${day.stopLosses} candle stop${day.tradeStops ? ` · ${day.tradeStops} trade SL` : ""}${day.targets ? ` · ${day.targets} target` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
@@ -159,6 +159,8 @@ const NIFTY_HEIKIN_ASHI_OPTION_BUYING = {
     { header: "P&L", align: "right", render: (t) => <Text size="sm" fw={700} c={pnlColor(t.pnl)}>{inr(t.pnl)}</Text> },
     { header: "Side P&L", align: "right", render: (t) => <Text size="sm" c={pnlColor(t.sidePnlAfter)}>{inr(t.sidePnlAfter)}</Text> },
   ],
+
+  extraPanels: (day) => <RangePanel range={day.range} />,
 };
 
 // ---------- nifty_supertrend_option_buying ----------
