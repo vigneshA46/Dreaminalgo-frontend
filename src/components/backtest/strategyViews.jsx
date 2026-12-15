@@ -356,7 +356,7 @@ const NIFTY_OPTION_PIVOT_FIXED_TARGET = {
 const NIFTY_OPTION_LEVEL_BREAKOUT = {
   subtitle:
     "NIFTY CE + PE, one strike each fixed all day (ATM / ITM / OTM or by premium, picked at 09:16). range = prev-day (H − L) × 26.11%, buy above = open + range, T1–T11 every range. " +
-    "Settings: entry and exit timeframes, Supertrend scale, entry level (buy above or T1–T11), candle-close and / or tick (level + 8) entry, retest, target level (reached = that option is done for the day), no-trade weekdays, day MTM target / SL and an option-gap shift. " +
+    "Settings: entry and exit timeframes, Supertrend scale, entry level (buy above or T1–T11), candle-close and / or tick (level + 8) entry, retest, buffer exit (points below the entry level), target level (reached = that option is done for the day), no-trade weekdays, day MTM target / SL and an option-gap shift. " +
     "Exit: the option's Supertrend turning sell (square off 15:14). Pick one date or a range; a range shows overall analysis with one dropdown per day.",
   dateRange: true,
   defaultOptions: LEVEL_BREAKOUT_DEFAULT_OPTIONS,
@@ -367,7 +367,7 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
     { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
     { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
-    { label: "Trades", value: day.totalTrades, sub: `${day.trails} Supertrend exit${day.trails === 1 ? "" : "s"}` },
+    { label: "Trades", value: day.totalTrades, sub: `${day.trails} Supertrend exit${day.trails === 1 ? "" : "s"}${day.bufferExits ? ` · ${day.bufferExits} buffer exit` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
@@ -987,7 +987,7 @@ const NIFTY_SUPERTREND_EMA_BUYING_1MIN = {
 // ---------- nifty_sd_fib_buy_above_st ----------
 const NIFTY_SD_FIB_BUY_ABOVE_ST = {
   subtitle:
-    "NIFTY ATM CE and PE of the day, each on its own. Levels come from a one-year NIFTY daily volatility (average + 1 SD of the daily log returns) × the option's 09:15 open; only BUY ABOVE (0.2611 × the 1SD range) trades, the other 14 levels are reference. Entry: a close above the chosen level (BUY ABOVE by default; any of the 15) on the entry timeframe, plus a tick through BUY ABOVE + 8, with the option's Supertrend bullish; optional retest of the level. Only exits: Supertrend bearish on a close of the exit timeframe, and 15:14. Inputs: entry / exit timeframes, Supertrend scale, strike (ATM / ITM / OTM or by LTP at 09:16), entry level, retest, day MTM target / SL and an option-gap shift. 1 lot, re-entries allowed. Pick one date or a range.",
+    "NIFTY ATM CE and PE of the day, each on its own. Levels come from a one-year NIFTY daily volatility (average + 1 SD of the daily log returns) × the option's 09:15 open; only BUY ABOVE (0.2611 × the 1SD range) trades, the other 14 levels are reference. Entry: a close above the chosen level (BUY ABOVE by default; any of the 15) on the entry timeframe, plus a tick through BUY ABOVE + 8, with the option's Supertrend bullish; optional retest of the level. Exits: Supertrend bearish on a close of the exit timeframe, 15:14, and an optional buffer exit on a tick a set number of points below the entry level. Inputs: entry / exit timeframes, Supertrend scale, strike (ATM / ITM / OTM or by LTP at 09:16), entry level, retest, day MTM target / SL and an option-gap shift. 1 lot, re-entries allowed. Pick one date or a range.",
   dateRange: true,
   defaultOptions: SDFIB_DEFAULT_OPTIONS,
   OptionsForm: SdFibOptionsForm,
@@ -997,7 +997,7 @@ const NIFTY_SD_FIB_BUY_ABOVE_ST = {
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
     { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
     { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
-    { label: "Trades", value: day.totalTrades, sub: `${day.tickEntries} tick · ${day.candleEntries} candle${day.retestEntries ? ` · ${day.retestEntries} retest` : ""}` },
+    { label: "Trades", value: day.totalTrades, sub: `${day.tickEntries} tick · ${day.candleEntries} candle${day.retestEntries ? ` · ${day.retestEntries} retest` : ""}${day.bufferExits ? ` · ${day.bufferExits} buffer exit` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
