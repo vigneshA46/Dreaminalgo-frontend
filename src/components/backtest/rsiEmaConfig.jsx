@@ -1,7 +1,7 @@
 import React from "react";
 import { Text } from "@mantine/core";
 import { ExitCell, PriceTime, SideBadge } from "./BacktestRunPage";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 import { RsiEmaCandlesPanel, RsiEmaStrikesPanel } from "./RsiEmaPanels";
 import { RsiEmaOptionsForm } from "./RsiEmaOptionsForm";
 import { RSI_EMA_DEFAULT_OPTIONS, rsiEmaOptionsValid } from "./rsiEmaOptions";
@@ -11,6 +11,9 @@ export const RSI_EMA_VIEW = {
   subtitle:
     "NIFTY option buying, CE and PE on their own charts. At 09:16 the strike is picked by LTP (nearest ₹180 by default) or ATM / ITM. After a fresh EMA 9 over EMA 21 crossover, a candle close with RSI above 50 (the crossover candle counts) buys 1 lot, only before the reverse crossover and once per crossover. " +
     "Per-trade target / SL in points (20 / 20 by default), trades per day, day MTM target / SL in points or rupees; everything closes at 15:14. Pick one date or a range.",
+  goldSubtitle:
+    "Gold option-style buying, BUY and SELL sides on their own charts. After a fresh EMA 9 over EMA 21 crossover, a candle close with RSI above 50 buys at the next tick. Per-trade target / SL in points, trades per day, day MTM target / SL in points or dollars; everything closes at your window end. You type your trading window, lot size and spread in Gold settings.",
+  goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: RSI_EMA_DEFAULT_OPTIONS,
   OptionsForm: RsiEmaOptionsForm,
@@ -18,8 +21,8 @@ export const RSI_EMA_VIEW = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl), sub: day.closeReason },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades },
     {
       label: "Win rate",

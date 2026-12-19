@@ -1,10 +1,16 @@
 import React from "react";
 import { Paper, SimpleGrid, Text } from "@mantine/core";
+import { isGoldMarket } from "./backtestUtils";
 
 /** Day panel of nifty_first_candle_line_option_buying: ATM, the strikes traded and each option's reference line */
 export const LineLevelsPanel = ({ day }) => {
   if (day.atm === undefined) return null;
-  const tiles = [
+  const gold = isGoldMarket();
+  const tiles = gold ? [
+    { label: "Gold first candle", value: day.niftyFirstClose, sub: "close of the first candle of your window" },
+    { label: "BUY line", value: day.lines?.CE, sub: "close of the BUY side's first candle" },
+    { label: "SELL line", value: day.lines?.PE, sub: "close of the SELL side's first candle" },
+  ] : [
     { label: "ATM (first NIFTY candle)", value: day.atm, sub: `NIFTY closed ${day.niftyFirstClose}` },
     { label: "CE strike / line", value: `${day.strikes?.CE} · ${day.lines?.CE}`, sub: "close of the CE's first candle" },
     { label: "PE strike / line", value: `${day.strikes?.PE} · ${day.lines?.PE}`, sub: "close of the PE's first candle" },

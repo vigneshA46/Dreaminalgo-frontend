@@ -5,7 +5,8 @@ import { DayLimitOptionsForm } from "./DayLimitOptionsForm";
 import { SDFIB_LEVELS, SDFIB_LTP_MODES, SDFIB_STRIKE_GROUPS, SDFIB_TIMEFRAMES } from "./sdFibOptions";
 
 /** Settings for nifty_sd_fib_buy_above_st (and nifty_option_level_breakout with its own `levels`): timeframes, Supertrend, strike, entry level, retest, then the day limits. */
-export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEVELS }) => {
+export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEVELS, market }) => {
+  const gold = market === "xauusd";
   const tfData = SDFIB_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }));
 
   return (
@@ -67,6 +68,7 @@ export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEV
             </Text>
           </Stack>
 
+          {!gold && (
           <Stack gap={4}>
             <Text size="sm" fw={500}>
               Strike (picked at 09:16, fixed all day)
@@ -117,6 +119,7 @@ export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEV
               </>
             )}
           </Stack>
+          )}
 
           <Stack gap={4}>
             <Text size="sm" fw={500}>
@@ -227,7 +230,7 @@ export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEV
               Add range
             </Button>
             <Text size="xs" c="dimmed">
-              {value.noEntry.enabled ? "Only new entries are blocked; open trades run on. From is included, to is not." : "Off: entries any time from 09:17 to 15:14."}
+              {value.noEntry.enabled ? "Only new entries are blocked; open trades run on. From is included, to is not." : gold ? "Off: entries any time inside your trading window." : "Off: entries any time from 09:17 to 15:14."}
             </Text>
           </Stack>
 
@@ -250,7 +253,7 @@ export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEV
               error={value.maxTrades.enabled && !(Number.isInteger(Number(value.maxTrades.value)) && value.maxTrades.value >= 1 && value.maxTrades.value <= 100) ? "1 to 100" : null}
             />
             <Text size="xs" c="dimmed">
-              {value.maxTrades.enabled ? "CE and PE together. No new entry once they are used up." : "Off: no limit."}
+              {value.maxTrades.enabled ? gold ? "BUY and SELL together. No new entry once they are used up." : "CE and PE together. No new entry once they are used up." : "Off: no limit."}
             </Text>
           </Stack>
 
@@ -258,7 +261,7 @@ export const SdFibOptionsForm = ({ value, onChange, disabled, levels = SDFIB_LEV
         </SimpleGrid>
       </Paper>
 
-      <DayLimitOptionsForm value={value} onChange={onChange} disabled={disabled} />
+      <DayLimitOptionsForm value={value} onChange={onChange} disabled={disabled} gold={gold} />
     </Stack>
   );
 };

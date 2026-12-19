@@ -1,10 +1,10 @@
 import React from "react";
 import { Badge, Group, Paper, SimpleGrid, Table, Tabs, Text } from "@mantine/core";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** Strike picked for each side at 09:30. */
 export const BearishSelectionPanel = ({ selection }) => {
-  if (!selection?.CE || !selection?.PE) return null;
+  if (!selection?.CE || !selection?.PE || isGoldMarket()) return null; // gold has no strikes
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
       {["CE", "PE"].map((side) => (
@@ -67,7 +67,7 @@ const Candles15 = ({ candles, trades }) => {
               <Table.Tr key={c.time} bg={m.length ? "var(--mantine-color-yellow-0)" : undefined}>
                 <Table.Td style={{ whiteSpace: "nowrap" }}>
                   {c.time} – {c.end}
-                  {c.partial ? " (to 15:14)" : ""}
+                  {c.partial ? " (unfinished)" : ""}
                 </Table.Td>
                 <Cell>{c.open}</Cell>
                 <Cell>{c.high}</Cell>
@@ -163,7 +163,7 @@ export const BearishCandlesPanel = ({ legCandles, trades = [] }) => {
         <Tabs.List mb="sm">
           {["CE", "PE"].map((s) => (
             <Tabs.Tab key={s} value={s}>
-              {s} {legCandles[s].strike}
+              {isGoldMarket() ? (s === "CE" ? "BUY" : "SELL") : `${s} ${legCandles[s].strike}`}
             </Tabs.Tab>
           ))}
         </Tabs.List>

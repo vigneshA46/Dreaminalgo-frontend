@@ -374,6 +374,9 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
     "NIFTY CE + PE, one strike each fixed all day (ATM / ITM / OTM or by premium, picked at 09:16). range = prev-day (H − L) × 26.11%, buy above = open + range, T1–T11 every range. " +
     "Settings: entry and exit timeframes, Supertrend scale, entry level (buy above or T1–T11), candle-close and / or tick (level + 8) entry, retest, buffer exit (points below the entry level), target level (reached = that option is done for the day), no-trade weekdays, day MTM target / SL and an option-gap shift. " +
     "Exit: the option's Supertrend turning sell (square off 15:14). Pick one date or a range; a range shows overall analysis with one dropdown per day.",
+  goldSubtitle:
+    "BUY and SELL sides on the gold series. range = previous window's (H − L) × 26.11%, buy above = today's open + range, T1–T11 every range. Settings: entry and exit timeframes, Supertrend scale, entry level, candle-close and / or tick (level + 8) entry, retest, buffer exit, target level, no-entry ranges (UTC), max trades and day target / SL in points or dollars. Exit on the Supertrend turning sell; everything closes at your window end. You type your window, lot size and spread in Gold settings.",
+  goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: LEVEL_BREAKOUT_DEFAULT_OPTIONS,
   OptionsForm: LevelBreakoutOptionsForm,
@@ -381,15 +384,17 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.trails} Supertrend exit${day.trails === 1 ? "" : "s"}${day.bufferExits ? ` · ${day.bufferExits} buffer exit` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Strikes", value: `${day.strikes?.CE ?? day.atmStrike ?? "-"} / ${day.strikes?.PE ?? day.atmStrike ?? "-"}`, sub: `CE / PE · NIFTY ${day.niftyAtSelect ?? "-"} at 09:15 close` },
+    isGoldMarket()
+      ? { label: "Levels", value: "T1–T11", sub: "from the previous window" }
+      : { label: "Strikes", value: `${day.strikes?.CE ?? day.atmStrike ?? "-"} / ${day.strikes?.PE ?? day.atmStrike ?? "-"}`, sub: `CE / PE · NIFTY ${day.niftyAtSelect ?? "-"} at 09:15 close` },
   ],
 
   tradeColumns: [
@@ -549,6 +554,9 @@ const NIFTY_HOURLY_OPEN_CLOSE_TOUCH = {
 
 // ---------- nifty_bearish_breakout_option_buying ----------
 const NIFTY_BEARISH_BREAKOUT_OPTION_BUYING = {
+  goldSubtitle:
+    "BUY and SELL sides run independently on the gold series. The latest bearish 15-min candle (candles from your window start) marks its high; a tick above high + 4 buys, SL = low of that 15-min candle, then the stop follows the low − 2 of every completed 5-min Heikin Ashi candle. After an exit a fresh bearish 15-min candle is needed. Trading starts 15 minutes into your window and everything closes at the window end. Lot size and spread come from Gold settings.",
+  goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: BEARISH_DEFAULT_OPTIONS,
   OptionsForm: BearishOptionsForm,
@@ -559,15 +567,15 @@ const NIFTY_BEARISH_BREAKOUT_OPTION_BUYING = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.trails} trail · ${day.stopLosses} candle-low SL` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Strikes", value: `${day.selection?.CE?.strike ?? "-"} / ${day.selection?.PE?.strike ?? "-"}`, sub: "CE / PE at 09:30" },
+    { label: isGoldMarket() ? "Candles" : "Strikes", value: isGoldMarket() ? "15m / 5m HA" : `${day.selection?.CE?.strike ?? "-"} / ${day.selection?.PE?.strike ?? "-"}`, sub: isGoldMarket() ? "entry / trail" : "CE / PE at 09:30" },
   ],
 
   tradeColumns: [
@@ -1019,6 +1027,9 @@ const NIFTY_SUPERTREND_EMA_BUYING_1MIN = {
 const NIFTY_SD_FIB_BUY_ABOVE_ST = {
   subtitle:
     "NIFTY ATM CE and PE of the day, each on its own. Levels come from a one-year NIFTY daily volatility (average + 1 SD of the daily log returns) × the option's 09:15 open; only BUY ABOVE (0.2611 × the 1SD range) trades, the other 14 levels are reference. Entry: a close above the chosen level (BUY ABOVE by default; any of the 15) on the entry timeframe, plus a tick through BUY ABOVE + 8, with the option's Supertrend bullish; optional retest of the level. Exits: Supertrend bearish on a close of the exit timeframe, 15:14, and an optional buffer exit on a tick a set number of points below the entry level. Inputs: entry / exit timeframes, Supertrend scale, strike (ATM / ITM / OTM or by LTP at 09:16), entry level, retest, day MTM target / SL and an option-gap shift. 1 lot, re-entries allowed. Pick one date or a range.",
+  goldSubtitle:
+    "BUY and SELL sides on the gold series. Levels come from gold's daily volatility (average + 1 SD of the daily log returns of the completed daily closes of your window) applied to the price itself: 1SD = the side's open × that volatility, and only BUY ABOVE (0.2611 × the 1SD range) trades. Supertrend of its own chart, candle-close and / or tick (level + 8) entry, retest, buffer exit, target level, no-entry ranges (UTC), max trades and day target / SL in points or dollars. Exit on the Supertrend turning sell; everything closes at your window end. Needs about 60+ days of gold data before the first day tested.",
+  goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: SDFIB_DEFAULT_OPTIONS,
   OptionsForm: SdFibOptionsForm,
@@ -1026,15 +1037,15 @@ const NIFTY_SD_FIB_BUY_ABOVE_ST = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.tickEntries} tick · ${day.candleEntries} candle${day.retestEntries ? ` · ${day.retestEntries} retest` : ""}${day.bufferExits ? ` · ${day.bufferExits} buffer exit` : ""}` },
     {
       label: "Win rate",
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "ATM strike", value: day.atmStrike ?? "-", sub: `option vol ${day.volatility?.optionVol ?? "-"}` },
+    { label: isGoldMarket() ? "Volatility" : "ATM strike", value: isGoldMarket() ? `${day.volatility?.dailyVolPct ?? "-"}%` : day.atmStrike ?? "-", sub: isGoldMarket() ? "daily, average + 1 SD" : `option vol ${day.volatility?.optionVol ?? "-"}` },
   ],
 
   tradeColumns: [

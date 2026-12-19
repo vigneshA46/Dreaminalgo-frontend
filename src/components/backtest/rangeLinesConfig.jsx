@@ -1,7 +1,7 @@
 import React from "react";
 import { Badge, Text } from "@mantine/core";
 import { ExitCell, PriceTime, SideBadge } from "./BacktestRunPage";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 import { RangeLinesPanel } from "./RangeLinesPanels";
 import { RangeLinesOptionsForm } from "./RangeLinesOptionsForm";
 import { RANGE_LINES_DEFAULT_OPTIONS, rangeLinesOptionsValid } from "./rangeLinesOptions";
@@ -12,6 +12,9 @@ export const RANGE_LINES_VIEW = {
     "NIFTY option SELLING. The 5-min NIFTY candle 09:55–10:00 gives a top line (larger of open / close), a bottom line and the ATM; CE = ATM − 400, PE = ATM + 400 (the strike is an input). " +
     "From 10:01 an index candle closing above the top line (average between the line and the close) sells the PE, one closing below the bottom line sells the CE; bought back when the index closes back over its line. " +
     "Profit lock: nothing until the price falls 30 points, then the SL locks 15 points and both trail in steps of 10. Day target 38 points (points or rupees, day SL optional). Pick one date or a range.",
+  goldSubtitle:
+    "Gold trading on 1-minute data. The first 5-min candle of your window gives a top line (larger of open / close) and a bottom line. From the next minute, an index candle closing above the top line (average between the line and the close) goes long gold; one closing below the bottom line goes short gold. Exit on a close back inside the line or the profit lock; day target / SL in points or dollars; everything closes at your window end. You type your window, lot size and spread in Gold settings.",
+  goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: RANGE_LINES_DEFAULT_OPTIONS,
   OptionsForm: RangeLinesOptionsForm,
@@ -19,8 +22,8 @@ export const RANGE_LINES_VIEW = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl), sub: day.closeReason },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl), sub: "sold CE" },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl), sub: "sold PE" },
+    { label: isGoldMarket() ? "Short gold P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl), sub: isGoldMarket() ? "closed below the bottom line" : "sold CE" },
+    { label: isGoldMarket() ? "Long gold P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl), sub: isGoldMarket() ? "closed above the top line" : "sold PE" },
     { label: "Trades", value: day.totalTrades },
     {
       label: "Win rate",

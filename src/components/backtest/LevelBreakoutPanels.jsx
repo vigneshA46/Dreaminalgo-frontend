@@ -1,7 +1,7 @@
 import React from "react";
 import { Badge, Group, Paper, Table, Tabs, Text } from "@mantine/core";
 import { SideBadge } from "./BacktestRunPage";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** One option's levels for the day: buy side (traded) and sell side (reference). */
 export const LevelsTable = ({ side, L, trades }) => {
@@ -113,7 +113,7 @@ export const SupertrendPanel = ({ supertrend, trades = [] }) => {
         <Tabs.List mb="sm">
           {["CE", "PE"].map((s) => (
             <Tabs.Tab key={s} value={s}>
-              {s}
+              {isGoldMarket() ? (s === "CE" ? "BUY" : "SELL") : s}
             </Tabs.Tab>
           ))}
         </Tabs.List>

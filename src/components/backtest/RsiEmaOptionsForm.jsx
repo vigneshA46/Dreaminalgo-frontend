@@ -3,7 +3,9 @@ import { Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack,
 import { RSI_EMA_DAY_LIMITS, RSI_EMA_LTP_MODES, RSI_EMA_STRIKE_GROUPS, RSI_EMA_TIMEFRAMES } from "./rsiEmaOptions";
 
 /** Settings for nifty_rsi_ema_crossover_option_buying. */
-export const RsiEmaOptionsForm = ({ value, onChange, disabled }) => {
+export const RsiEmaOptionsForm = ({ value, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
+  const cur = gold ? "$" : "₹";
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
   const points = value.limitUnit === "points";
 
@@ -44,10 +46,11 @@ export const RsiEmaOptionsForm = ({ value, onChange, disabled }) => {
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            Candles of each option; EMA 9, EMA 21 and RSI 14 are drawn on them.
+            {`Candles of each ${gold ? "side" : "option"}; EMA 9, EMA 21 and RSI 14 are drawn on them.`}
           </Text>
         </Stack>
 
+        {!gold && (
         <Stack gap={4}>
           <Text size="sm" fw={500}>
             Strike (picked at 09:16)
@@ -101,6 +104,7 @@ export const RsiEmaOptionsForm = ({ value, onChange, disabled }) => {
               : `CE and PE each take the strike whose 09:15 close is ${value.ltpMode === "nearest" ? "nearest to" : value.ltpMode === "above" ? "the lowest at or above" : "the highest at or below"} this price.`}
           </Text>
         </Stack>
+        )}
 
         {toggleNumber("maxTrades", "Trades per day", "Total over CE and PE together; no new entry after this many.", { min: 1, max: 100, step: 1, allowDecimal: false })}
 
@@ -124,19 +128,19 @@ export const RsiEmaOptionsForm = ({ value, onChange, disabled }) => {
             }}
             data={[
               { label: "Points", value: "points" },
-              { label: "Rupees", value: "rupees" },
+              { label: gold ? "Dollars" : "Rupees", value: "rupees" },
             ]}
             disabled={disabled}
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            {points ? "Price points added over CE and PE." : "Rupees over CE and PE (1 lot each)."}
+            {points ? "Price points added over CE and PE." : gold ? "Dollars over BUY and SELL (your lot size)." : "Rupees over CE and PE (1 lot each)."}
           </Text>
         </Stack>
 
         {RSI_EMA_DAY_LIMITS.map(([key, label, hint]) => (
           <React.Fragment key={key}>
-            {toggleNumber(key, label, hint, { min: points ? 0.5 : 1, step: points ? 5 : 500, decimalScale: 2, thousandSeparator: ",", leftSection: points ? "pts" : "₹" })}
+            {toggleNumber(key, label, hint, { min: points ? 0.5 : 1, step: points ? 5 : 500, decimalScale: 2, thousandSeparator: ",", leftSection: points ? "pts" : cur })}
           </React.Fragment>
         ))}
       </SimpleGrid>

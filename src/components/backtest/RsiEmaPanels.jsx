@@ -1,10 +1,10 @@
 import React from "react";
 import { Badge, Group, Paper, SimpleGrid, Table, Tabs, Text } from "@mantine/core";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** Day panel of nifty_rsi_ema_crossover_option_buying: the strikes picked at 09:16. */
 export const RsiEmaStrikesPanel = ({ day }) => {
-  if (!day.strikes) return null;
+  if (!day.strikes || isGoldMarket()) return null; // gold has no strikes
   const tiles = [
     { label: "CE strike", value: day.strikes.CE, sub: `09:15 close ${day.selectLtp?.CE ?? "-"}` },
     { label: "PE strike", value: day.strikes.PE, sub: `09:15 close ${day.selectLtp?.PE ?? "-"}` },
@@ -58,7 +58,7 @@ export const RsiEmaCandlesPanel = ({ rows, trades = [], timeframe, warmup }) => 
         <Tabs.List mb="sm">
           {["CE", "PE"].map((s) => (
             <Tabs.Tab key={s} value={s}>
-              {s}
+              {isGoldMarket() ? (s === "CE" ? "BUY" : "SELL") : s}
             </Tabs.Tab>
           ))}
         </Tabs.List>

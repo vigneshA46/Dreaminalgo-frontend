@@ -1,10 +1,16 @@
 import React from "react";
 import { Paper, SimpleGrid, Text } from "@mantine/core";
+import { isGoldMarket } from "./backtestUtils";
 
 /** Day panel of nifty_range_lines_option_selling: the 09:55-10:00 candle, its two lines, ATM and the strikes sold. */
 export const RangeLinesPanel = ({ day }) => {
   if (!day.lines) return null;
-  const tiles = [
+  const gold = isGoldMarket();
+  const tiles = gold ? [
+    { label: "Marking candle (first 5 min)", value: `${day.markCandle?.open} → ${day.markCandle?.close}`, sub: "open → close of gold's first 5-min candle" },
+    { label: "TOP line", value: day.lines.top, sub: "a close above it goes long gold" },
+    { label: "BOTTOM line", value: day.lines.bottom, sub: "a close below it goes short gold" },
+  ] : [
     { label: "09:55–10:00 candle", value: `${day.markCandle?.open} → ${day.markCandle?.close}`, sub: "open → close of the NIFTY 5-min candle" },
     { label: "TOP line", value: day.lines.top, sub: "a close above it sells the PE" },
     { label: "BOTTOM line", value: day.lines.bottom, sub: "a close below it sells the CE" },
@@ -15,7 +21,7 @@ export const RangeLinesPanel = ({ day }) => {
   return (
     <Paper withBorder radius="md" p="md">
       <Text fw={600} mb="sm">
-        Lines and strikes of the day
+        {gold ? "Lines of the day" : "Lines and strikes of the day"}
       </Text>
       <SimpleGrid cols={{ base: 1, sm: 3, lg: 6 }} spacing="md">
         {tiles.map((t) => (

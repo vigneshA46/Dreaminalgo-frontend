@@ -3,7 +3,9 @@ import { Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack,
 import { LINE_LIMITS, LINE_STRIKE_GROUPS, LINE_TIMEFRAMES, LTP_MODES } from "./lineOptions";
 
 /** Settings for nifty_first_candle_line_option_buying: timeframe, strike, SL type, day limits, lots, trade target and re-entry. */
-export const LineOptionsForm = ({ value, onChange, disabled }) => {
+export const LineOptionsForm = ({ value, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
+  const cur = gold ? "$" : "₹";
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
   const points = value.limitUnit === "points";
   const whole = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
@@ -23,10 +25,11 @@ export const LineOptionsForm = ({ value, onChange, disabled }) => {
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            Candles of the NIFTY and the options. The first candle of this size marks ATM and the reference line.
+            {gold ? "Candles of gold. The first candle of this size, from your window start, sets the reference line." : "Candles of the NIFTY and the options. The first candle of this size marks ATM and the reference line."}
           </Text>
         </Stack>
 
+        {!gold && (
         <Stack gap={4}>
           <Text size="sm" fw={500}>
             Strike
@@ -85,6 +88,7 @@ export const LineOptionsForm = ({ value, onChange, disabled }) => {
             </>
           )}
         </Stack>
+        )}
 
         <Stack gap={4}>
           <Text size="sm" fw={500}>
@@ -122,13 +126,13 @@ export const LineOptionsForm = ({ value, onChange, disabled }) => {
             }}
             data={[
               { label: "Points", value: "points" },
-              { label: "Rupees", value: "rupees" },
+              { label: gold ? "Dollars" : "Rupees", value: "rupees" },
             ]}
             disabled={disabled}
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            {points ? "Price points added over CE and PE (lots not counted)." : "Rupees over CE and PE (lots counted)."}
+            {points ? "Price points added over CE and PE (lots not counted)." : gold ? "Dollars over BUY and SELL (lots counted)." : "Rupees over CE and PE (lots counted)."}
           </Text>
         </Stack>
 
@@ -154,7 +158,7 @@ export const LineOptionsForm = ({ value, onChange, disabled }) => {
               step={points ? 1 : 500}
               decimalScale={2}
               thousandSeparator=","
-              leftSection={points ? "pts" : "₹"}
+              leftSection={points ? "pts" : cur}
               placeholder={hint}
               aria-label={label}
               error={value[key].enabled && !(Number(value[key].value) > 0) ? "Enter an amount" : null}
@@ -239,7 +243,7 @@ export const LineOptionsForm = ({ value, onChange, disabled }) => {
               onChange={(v) => set("tradeTarget", { unit: v, value: v === "points" ? 5 : 1500 })}
               data={[
                 { label: "Points", value: "points" },
-                { label: "MTM ₹", value: "mtm" },
+                { label: `MTM ${cur}`, value: "mtm" },
               ]}
               disabled={disabled || !value.tradeTarget.enabled}
             />

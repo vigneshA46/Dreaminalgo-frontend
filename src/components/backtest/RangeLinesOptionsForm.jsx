@@ -3,7 +3,9 @@ import { Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack,
 import { RANGE_LINES_DAY_LIMITS, RANGE_LINES_STRIKE_GROUPS, RANGE_LINES_TIMEFRAMES, strikeSteps } from "./rangeLinesOptions";
 
 /** Settings for nifty_range_lines_option_selling: timeframe, strike, profit lock (SL / TSL / step), day target and day SL. */
-export const RangeLinesOptionsForm = ({ value, onChange, disabled }) => {
+export const RangeLinesOptionsForm = ({ value, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
+  const cur = gold ? "$" : "₹";
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
   const points = value.limitUnit === "points";
   const t = value.trail;
@@ -48,10 +50,11 @@ export const RangeLinesOptionsForm = ({ value, onChange, disabled }) => {
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            NIFTY candles watched after 10:00. The 09:55–10:00 marking candle stays 5-min.
+            {gold ? "Gold candles watched after the marking candle. The first 5 minutes of your window stay the marking candle." : "NIFTY candles watched after 10:00. The 09:55–10:00 marking candle stays 5-min."}
           </Text>
         </Stack>
 
+        {!gold && (
         <Stack gap={4}>
           <Text size="sm" fw={500}>
             Strike
@@ -61,6 +64,7 @@ export const RangeLinesOptionsForm = ({ value, onChange, disabled }) => {
             {steps === 0 ? "CE and PE at the ATM of the 10:00 close." : `CE = ATM ${steps > 0 ? "−" : "+"} ${pts}, PE = ATM ${steps > 0 ? "+" : "−"} ${pts}.`}
           </Text>
         </Stack>
+        )}
 
         <Stack gap={4}>
           <Group justify="space-between" wrap="nowrap">
@@ -97,13 +101,13 @@ export const RangeLinesOptionsForm = ({ value, onChange, disabled }) => {
             }}
             data={[
               { label: "Points", value: "points" },
-              { label: "Rupees", value: "rupees" },
+              { label: gold ? "Dollars" : "Rupees", value: "rupees" },
             ]}
             disabled={disabled}
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            {points ? "Points gained over CE and PE (sold, so a fall is a gain)." : "Rupees over CE and PE (1 lot each)."}
+            {points ? "Points gained over CE and PE (sold, so a fall is a gain)." : gold ? "Dollars over long and short gold (your lot size)." : "Rupees over CE and PE (1 lot each)."}
           </Text>
         </Stack>
 
@@ -123,7 +127,7 @@ export const RangeLinesOptionsForm = ({ value, onChange, disabled }) => {
               step={points ? 5 : 500}
               decimalScale={2}
               thousandSeparator=","
-              leftSection={points ? "pts" : "₹"}
+              leftSection={points ? "pts" : cur}
               placeholder={hint}
               aria-label={label}
               error={value[key].enabled && !(Number(value[key].value) > 0) ? "Enter an amount" : null}

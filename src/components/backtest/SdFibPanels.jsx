@@ -1,7 +1,7 @@
 import React from "react";
 import { Badge, Group, Paper, SimpleGrid, Table, Tabs, Text } from "@mantine/core";
 import { SideBadge } from "./BacktestRunPage";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** The day's volatility numbers (sheet method) and the 15 levels of each option; only the chosen entry level trades. */
 export const SdLevelsPanel = ({ day }) => {
@@ -13,7 +13,7 @@ export const SdLevelsPanel = ({ day }) => {
       <Group justify="space-between" mb="xs" wrap="wrap">
         <Text fw={600}>Volatility and levels</Text>
         <Text size="xs" c="dimmed">
-          ATM {day.atmStrike} (NIFTY 09:15 close {day.niftyAtSelect}) · {v.dailyCloses} daily closes → {v.values} log values
+          {isGoldMarket() ? "" : `ATM ${day.atmStrike} (NIFTY 09:15 close ${day.niftyAtSelect}) · `}{v.dailyCloses} daily closes → {v.values} log values
         </Text>
       </Group>
       <Text size="sm" mb="sm">
@@ -91,7 +91,7 @@ export const SdSupertrendPanel = ({ supertrend, trades = [] }) => {
         <Tabs.List mb="sm">
           {["CE", "PE"].map((s) => (
             <Tabs.Tab key={s} value={s}>
-              {s}
+              {isGoldMarket() ? (s === "CE" ? "BUY" : "SELL") : s}
             </Tabs.Tab>
           ))}
         </Tabs.List>

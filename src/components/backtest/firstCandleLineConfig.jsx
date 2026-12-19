@@ -1,7 +1,7 @@
 import React from "react";
 import { Text } from "@mantine/core";
 import { ExitCell, PriceTime, SideBadge } from "./BacktestRunPage";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 import { LineLevelsPanel } from "./LinePanels";
 import { LineOptionsForm } from "./LineOptionsForm";
 import { LINE_DEFAULT_OPTIONS, lineOptionsValid } from "./lineOptions";
@@ -12,6 +12,9 @@ export const FIRST_CANDLE_LINE_VIEW = {
     "NIFTY option buying on 1-minute data. The first NIFTY candle's close gives ATM (shifted by your strike) for CE and PE, traded independently; the close of each option's first candle is its reference line. " +
     "A candle closing above the line with the average price above the line and below the close buys, filled at the next candle. Exit on a candle close below the line or a tick down to it. " +
     "Re-entries (can be switched off); lots start at your size and can grow after losing stops; optional trade target (fixed or recover earlier losses); day target / SL can be switched on or off (points or rupees); everything closes at 15:20. Pick one date or a range.",
+  goldSubtitle:
+    "Gold buying on 1-minute data. The close of the first candle from your window start is the reference line for the BUY and SELL sides. A candle closing above the line with the average price above the line and below the close buys, filled at the next candle. Exit on a candle close below the line or a tick down to it. Re-entries, lots, trade target and day limits work as on NIFTY; each ladder lot is your lot size; everything closes at your window end.",
+  goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: LINE_DEFAULT_OPTIONS,
   OptionsForm: LineOptionsForm,
@@ -19,8 +22,8 @@ export const FIRST_CANDLE_LINE_VIEW = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl), sub: day.closeReason },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `most lots in a trade: ${Math.max(0, ...day.trades.map((t) => t.lot))}` },
     {
       label: "Win rate",

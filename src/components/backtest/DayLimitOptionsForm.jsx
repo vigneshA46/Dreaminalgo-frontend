@@ -3,7 +3,7 @@ import { Group, NumberInput, Paper, SegmentedControl, SimpleGrid, Stack, Switch,
 import { DAY_LIMIT_FIELDS } from "./dayLimitOptions";
 
 /** Day MTM target, day SL (points or rupees) and the option-gap switch for the level strategies. */
-export const DayLimitOptionsForm = ({ value, onChange, disabled }) => {
+export const DayLimitOptionsForm = ({ value, onChange, disabled, gold = false }) => {
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
   const points = value.limitUnit === "points";
 
@@ -27,13 +27,13 @@ export const DayLimitOptionsForm = ({ value, onChange, disabled }) => {
             }}
             data={[
               { label: "Points", value: "points" },
-              { label: "Rupees", value: "rupees" },
+              { label: gold ? "Dollars" : "Rupees", value: "rupees" },
             ]}
             disabled={disabled}
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            {points ? "Price points added over CE and PE." : "Rupees over CE and PE (1 lot each)."}
+            {points ? "Price points added over CE and PE." : gold ? "Dollars over BUY and SELL (your lot size)." : "Rupees over CE and PE (1 lot each)."}
           </Text>
         </Stack>
 
@@ -53,7 +53,7 @@ export const DayLimitOptionsForm = ({ value, onChange, disabled }) => {
               step={points ? 5 : 500}
               decimalScale={2}
               thousandSeparator=","
-              leftSection={points ? "pts" : "₹"}
+              leftSection={points ? "pts" : gold ? "$" : "₹"}
               placeholder={hint}
               aria-label={label}
               error={value[key].enabled && !(Number(value[key].value) > 0) ? "Enter an amount" : null}
