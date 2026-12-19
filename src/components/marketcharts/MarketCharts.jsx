@@ -181,6 +181,86 @@ const IndexView = ({ index }) => {
   );
 };
 
+/* ---------------- forex (gold) chart: 24h market, UTC candles loaded in blocks while scrolling back ---------------- */
+
+const FX_TFS = [
+  { label: "1m", value: "1" },
+  { label: "5m", value: "5" },
+  { label: "15m", value: "15" },
+  { label: "30m", value: "30" },
+  { label: "1h", value: "60" },
+  { label: "4h", value: "240" },
+  { label: "1D", value: "1440" },
+];
+const FX_BLOCK = 1000; // candles per request
+const fxCandle = (c) => ({ time: c[0] / 1000, open: c[1], high: c[2], low: c[3], close: c[4] }); // time = UTC seconds (the chart shows the UTC clock)
+
+const ForexView = ({ instrument }) => {
+  const [tf, setTf] = useState("15");
+  const [upTo, setUpTo] = useState(""); // YYYY-MM-DD, empty = latest
+  const [data, setData] = useState({ candles: [], first: null, loading: true, error: null, key: 0 });
+  const busy = useRef(false);
+  const prefs = useChartPrefs();
+
+  useEffect(() => {
+    let alive = true;
+    const to = upTo ? `&to=${Date.parse(`${upTo}T23:59:59Z`) + 1000}` : "";
+    apiRequest("GET", `${BASE}/forex/${instrument.key}/bars?tf=${tf}&count=${FX_BLOCK}${to}`)
+      .then((r) => alive && setData((d) => ({ candles: r.candles.map(fxCandle), first: r.first, loading: false, error: null, key: d.key + 1 })))
+      .catch((e) => alive && setData({ candles: [], first: null, loading: false, error: errText(e), key: 0 }));
+    return () => {
+      alive = false;
+    };
+  }, [instrument.key, tf, upTo]);
+
+  const oldestMs = data.candles.length ? data.candles[0].time * 1000 : null;
+  const hasMore = oldestMs !== null && data.first !== null && oldestMs > data.first + Number(tf) * 60000;
+
+  const loadOlder = useCallback(() => {
+    if (busy.current || oldestMs === null) return;
+    busy.current = true;
+    apiRequest("GET", `${BASE}/forex/${instrument.key}/bars?tf=${tf}&count=${FX_BLOCK}&to=${oldestMs}`)
+      .then((r) => setData((d) => (d.candles[0]?.time * 1000 === oldestMs ? { ...d, candles: [...r.candles.map(fxCandle), ...d.candles] } : d)))
+      .catch(() => {})
+      .finally(() => {
+        busy.current = false;
+      });
+  }, [instrument.key, tf, oldestMs]);
+
+  const daily = tf === "1440";
+  const candles = useMemo(() => (daily ? data.candles.map((c) => ({ ...c, time: new Date(c.time * 1000).toISOString().slice(0, 10) })) : data.candles), [data.candles, daily]);
+
+  return (
+    <Card withBorder radius="md" padding="md">
+      <Group justify="space-between" mb="sm" wrap="wrap">
+        <Group gap="sm">
+          <Text fw={600}>{instrument.label}</Text>
+          <Badge variant="light" color="gray">UTC</Badge>
+        </Group>
+        <Group gap="xs">
+          <TextInput
+            type="date"
+            size="xs"
+            value={upTo}
+            min={instrument.from ? new Date(instrument.from).toISOString().slice(0, 10) : undefined}
+            max={instrument.to ? new Date(instrument.to).toISOString().slice(0, 10) : undefined}
+            onChange={(e) => setUpTo(e.currentTarget.value)}
+            aria-label="Show data up to this date"
+          />
+          {upTo && <Button variant="subtle" size="xs" onClick={() => setUpTo("")}>Latest</Button>}
+          <SegmentedControl size="xs" value={tf} onChange={setTf} data={FX_TFS} />
+          <ChartControls prefs={prefs} intraday={!daily} hasVolume={false} />
+        </Group>
+      </Group>
+      {data.error && <Alert color="red" icon={<IconAlertCircle />}>{data.error}</Alert>}
+      {data.loading && !candles.length && <Center py="xl"><Loader /></Center>}
+      {!data.error && candles.length > 0 && (
+        <MarketChart candles={candles} resetKey={`f${instrument.key}-${tf}-${upTo}-${data.key}`} intraday={!daily} initialBars={daily ? 0 : 150} hasMore={hasMore} onNeedMore={loadOlder} showVolume={false} candleType={prefs.candleType} indicators={prefs.indicators} />
+      )}
+    </Card>
+  );
+};
+
 /* ---------------- option chart of one expiry / leg / strike ---------------- */
 
 const OptionChart = ({ index, expiry, strike, leg }) => {
@@ -454,7 +534,10 @@ const MarketCharts = () => {
         const a = await apiRequest("GET", `${BASE}/access`);
         if (!a.allowed) return alive && setState({ loading: false, allowed: false, indices: [], error: null });
         const r = await apiRequest("GET", `${BASE}/indices`);
-        alive && setState({ loading: false, allowed: true, indices: r.indices, error: null });
+        // forex (gold) lives in its own bucket: if it cannot be read the NIFTY indices still show
+        const fx = await apiRequest("GET", `${BASE}/forex/instruments`).then((x) => x.instruments).catch(() => []);
+        const forex = fx.map((f) => ({ ...f, kind: "forex", days: f.months }));
+        alive && setState({ loading: false, allowed: true, indices: [...r.indices, ...forex], error: null });
       } catch {
         alive && setState({ loading: false, allowed: false, indices: [], error: "Could not load market charts. Please refresh." });
       }
@@ -490,7 +573,7 @@ const MarketCharts = () => {
       <Group justify="space-between" mb="lg" wrap="wrap">
         <div>
           <Text size="xl" fw={700}>Market Charts</Text>
-          <Text size="sm" c="dimmed">Explore the stored 1-minute index and option data</Text>
+          <Text size="sm" c="dimmed">Explore the stored 1-minute index, option and gold data</Text>
         </div>
         {index && (
           <Button variant="default" leftSection={<IconArrowLeft size={16} />} onClick={() => setIndex(null)}>All indices</Button>
@@ -518,7 +601,7 @@ const MarketCharts = () => {
               </Group>
               <Text fw={600} mb={4}>{i.label}</Text>
               <Text size="sm" c="dimmed">
-                {i.available ? `${fmtDate(i.from)} – ${fmtDate(i.to)} · ${i.days} trading days` : "Data is not available yet"}
+                {i.available ? `${fmtDate(i.from)} – ${fmtDate(i.to)} · ${i.kind === "forex" ? "1-minute bars, 24h market (UTC)" : `${i.days} trading days`}` : "Data is not available yet"}
               </Text>
             </Card>
           ))}
@@ -528,14 +611,18 @@ const MarketCharts = () => {
       {index && (
         <>
           <Text fw={600} size="lg" mb="sm">{index.label}</Text>
-          <Tabs value={tab} onChange={setTab} keepMounted={false}>
-            <Tabs.List mb="md">
-              <Tabs.Tab value="index">Index chart</Tabs.Tab>
-              <Tabs.Tab value="options">Options</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="index"><IndexView index={index} /></Tabs.Panel>
-            <Tabs.Panel value="options"><OptionsView index={index} /></Tabs.Panel>
-          </Tabs>
+          {index.kind === "forex" ? (
+            <ForexView instrument={index} />
+          ) : (
+            <Tabs value={tab} onChange={setTab} keepMounted={false}>
+              <Tabs.List mb="md">
+                <Tabs.Tab value="index">Index chart</Tabs.Tab>
+                <Tabs.Tab value="options">Options</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="index"><IndexView index={index} /></Tabs.Panel>
+              <Tabs.Panel value="options"><OptionsView index={index} /></Tabs.Panel>
+            </Tabs>
+          )}
         </>
       )}
     </Box>
