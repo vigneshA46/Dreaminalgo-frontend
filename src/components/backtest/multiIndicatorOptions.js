@@ -28,3 +28,6 @@ export const mihOptionsValid = (o) =>
   (o.strikeMode !== "ltp" || Number(o.ltpValue) > 0) &&
   (!o.maxTrades.enabled || whole(o.maxTrades.value, 1, 100)) &&
   o.noEntryDays.length < 5;
+
+// gold: always intraday (a position is closed at your window end), no strike
+export const MIH_GOLD_OPTIONS = { ...MIH_DEFAULT_OPTIONS, holding: "intraday" };

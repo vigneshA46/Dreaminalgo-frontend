@@ -18,7 +18,8 @@ const Field = ({ title, help, children }) => (
 );
 
 /** Settings for multi_indicator_holding_strategy. */
-export const MultiIndicatorOptionsForm = ({ value, onChange, disabled }) => {
+export const MultiIndicatorOptionsForm = ({ value, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
   const set = (patch) => onChange({ ...value, ...patch });
   const num = (val, apply, label, props = {}) => (
     <NumberInput value={val} onChange={apply} min={1} step={1} disabled={disabled} leftSection={label} leftSectionWidth={56} aria-label={label} style={{ flex: 1 }} {...props} />
@@ -28,7 +29,7 @@ export const MultiIndicatorOptionsForm = ({ value, onChange, disabled }) => {
   return (
     <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-        <Field title="Timeframe (NIFTY chart)" help="All signals are read on the close of these candles.">
+        <Field title={`Timeframe (${gold ? "gold" : "NIFTY"} chart)`} help="All signals are read on the close of these candles.">
           <SegmentedControl value={String(value.timeframe)} onChange={(v) => set({ timeframe: Number(v) })} data={SDFIB_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }))} disabled={disabled} fullWidth />
         </Field>
 
@@ -61,6 +62,7 @@ export const MultiIndicatorOptionsForm = ({ value, onChange, disabled }) => {
           </Group>
         </Field>
 
+        {!gold && (
         <Field
           title="Holding"
           help={value.holding === "carry" ? "Kept over later days until an indicator turns; closed at 15:14 on the expiry day at the latest." : "Everything is closed at 15:14 the same day."}
@@ -76,6 +78,7 @@ export const MultiIndicatorOptionsForm = ({ value, onChange, disabled }) => {
             fullWidth
           />
         </Field>
+        )}
 
         <Field title="Lot cycle" help="Entries alternate between the two, CE or PE alike. Starts at the first again each day.">
           <Group gap="xs" wrap="nowrap">
@@ -84,6 +87,7 @@ export const MultiIndicatorOptionsForm = ({ value, onChange, disabled }) => {
           </Group>
         </Field>
 
+        {!gold && (
         <Field title="Strike (picked at the entry)">
           <SegmentedControl
             value={value.strikeMode}
@@ -104,6 +108,7 @@ export const MultiIndicatorOptionsForm = ({ value, onChange, disabled }) => {
             </Group>
           )}
         </Field>
+        )}
 
         <Stack gap={4}>
           <Group justify="space-between" wrap="nowrap">

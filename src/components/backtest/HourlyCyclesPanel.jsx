@@ -1,6 +1,6 @@
 import React from "react";
 import { Badge, Paper, Table, Text } from "@mantine/core";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 const stopColor = { "MAX LOSS": "red", "MAX PROFIT": "teal" };
 
@@ -27,7 +27,7 @@ export const HourlyCyclesPanel = ({ cycles, params }) => {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Cycle</Table.Th>
-              <Table.Th>NIFTY range</Table.Th>
+              <Table.Th>{isGoldMarket() ? "Gold" : "NIFTY"} range</Table.Th>
               {openClose && <Table.Th ta="right">Open</Table.Th>}
               {openClose && <Table.Th ta="right">Close</Table.Th>}
               <Table.Th ta="right">{openClose ? "Upper" : "High"}</Table.Th>

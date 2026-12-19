@@ -3,7 +3,8 @@ import { Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack,
 import { HOURLY_LIMITS, HOURLY_STRIKES, touchBufferValid } from "./hourlyOptions";
 
 /** Settings for nifty_hourly_range_touch_custom: candle timeframe, strike + day / cycle SL, profit and per-trade profit. */
-export const HourlyOptionsForm = ({ value, onChange, disabled }) => {
+export const HourlyOptionsForm = ({ value, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
 
   return (
@@ -26,6 +27,7 @@ export const HourlyOptionsForm = ({ value, onChange, disabled }) => {
           />
         </Stack>
 
+        {!gold && (
         <Stack gap={4}>
           <Text size="sm" fw={500}>
             Strike
@@ -42,6 +44,7 @@ export const HourlyOptionsForm = ({ value, onChange, disabled }) => {
             From the signal candle's ATM. ITM: CE below, PE above.
           </Text>
         </Stack>
+        )}
 
         <Stack gap={4}>
           <Text size="sm" fw={500}>
@@ -56,11 +59,11 @@ export const HourlyOptionsForm = ({ value, onChange, disabled }) => {
             decimalScale={2}
             rightSection={<Text size="xs" c="dimmed" pr={28}>pts</Text>}
             disabled={disabled}
-            aria-label="Touch buffer in NIFTY points"
+            aria-label="Touch buffer in price points"
             error={touchBufferValid(value.touchBuffer) ? null : "0 to 100 points"}
           />
           <Text size="xs" c="dimmed">
-            NIFTY within ± this of a High / Low line counts as a touch (arming and other-line exit).
+            {gold ? "Gold" : "NIFTY"} within ± this of a High / Low line counts as a touch (arming and other-line exit).
           </Text>
         </Stack>
 
@@ -83,9 +86,9 @@ export const HourlyOptionsForm = ({ value, onChange, disabled }) => {
               onChange={(v) => set(key, { value: v })}
               disabled={disabled || !value[key].enabled}
               min={1}
-              step={500}
+              step={gold ? 10 : 500}
               thousandSeparator=","
-              leftSection="₹"
+              leftSection={gold ? "$" : "₹"}
               placeholder={hint}
               error={value[key].enabled && !(Number(value[key].value) > 0) ? "Enter an amount" : null}
             />

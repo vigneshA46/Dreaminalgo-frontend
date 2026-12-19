@@ -1,6 +1,6 @@
 import React from "react";
 import { Badge, Group, Paper, Table, Text } from "@mantine/core";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** The day's NIFTY candles of the entry timeframe, with the trades entered / exited on each. */
 export const IndexCandlesPanel = ({ candles, trades = [], timeframe }) => {
@@ -22,7 +22,7 @@ export const IndexCandlesPanel = ({ candles, trades = [], timeframe }) => {
     <Paper withBorder radius="md" p="md">
       <Group justify="space-between" mb="sm">
         <Text fw={600}>
-          NIFTY {timeframe}-min candles ({candles.length})
+          {isGoldMarket() ? "Gold" : "NIFTY"} {timeframe}-min candles ({candles.length})
         </Text>
         <Text size="xs" c="dimmed">
           avg = (O + H + L + C) / 4 · signal = the candle a trade was entered on

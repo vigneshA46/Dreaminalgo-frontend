@@ -85,3 +85,21 @@ export const reversalLevelsOptionsValid = (o) =>
   (!o.noEntry.enabled || (o.noEntry.ranges.length >= 1 && o.noEntry.ranges.length <= 10 && o.noEntry.ranges.every((r) => okTime(r.from) && okTime(r.to) && r.from < r.to))) &&
   (!o.dayTarget.enabled || pos(o.dayTarget.value)) &&
   (!o.daySl.enabled || pos(o.daySl.value));
+
+// gold: no strike; every distance is in price points (dollars), scaled to gold's price level; limits in dollars
+export const REVERSAL_LEVELS_GOLD_OPTIONS = {
+  ...REVERSAL_LEVELS_DEFAULT_OPTIONS,
+  _gold: true,
+  lookbackMonths: 1,
+  swing4h: { minSwing: 3, major: 15 },
+  swing1h: { minSwing: 1.5, major: 8 },
+  rangePts: 30,
+  mergePts: 1,
+  zone: 0.5,
+  wickMin: 0.3,
+  breakDist: 0.3,
+  slBuffer: 0.5,
+  indexTarget: { kind: "level", rr: 2, minDist: 1 },
+  tradeSl: { enabled: false, unit: "points", value: 3 },
+  tradeTarget: { kind: "fixed", unit: "points", value: 5 },
+};

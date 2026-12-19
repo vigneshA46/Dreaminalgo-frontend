@@ -6,7 +6,7 @@ import { LevelsTable, SupertrendPanel, TargetsReachedPanel } from "./LevelBreako
 import { HourlyCyclesPanel } from "./HourlyCyclesPanel";
 import { HourlyOptionsForm } from "./HourlyOptionsForm";
 import { IndexCandlesPanel } from "./IndexCandlesPanel";
-import { HOURLY_DEFAULT_OPTIONS, hourlyOptionsValid } from "./hourlyOptions";
+import { HOURLY_DEFAULT_OPTIONS, HOURLY_GOLD_OPTIONS, hourlyOptionsValid } from "./hourlyOptions";
 import { BearishCandlesPanel, BearishSelectionPanel } from "./BearishPanels";
 import { HullCandlesPanel } from "./HullCandlesPanel";
 import { HullOptionsForm } from "./HullOptionsForm";
@@ -14,6 +14,8 @@ import { HULL_DEFAULT_OPTIONS, hullOptionsValid } from "./hullOptions";
 import { EmaCandlesPanel } from "./EmaCandlesPanel";
 import { EmaOptionsForm, EmaRejectionOptionsForm, EmaSupertrendOptionsForm, SupertrendEma1minOptionsForm } from "./EmaOptionsForm";
 import { SdLevelsPanel, SdSupertrendPanel } from "./SdFibPanels";
+import { PivotBufferGoldForm, PivotFixedGoldForm } from "./PivotGoldForms";
+import { PIVOT_BUFFER_GOLD_OPTIONS, PIVOT_FIXED_GOLD_OPTIONS, pivotBufferGoldValid, pivotFixedGoldValid } from "./pivotGoldOptions";
 import { MULTI_INDICATOR_VIEW } from "./multiIndicatorConfig";
 import { GANN_VIEW } from "./gannConfig";
 import { FUTURES_PIVOT_VWAP_VIEW } from "./futuresPivotConfig";
@@ -35,7 +37,7 @@ import { HeikinAshiOptionsForm } from "./HeikinAshiOptionsForm";
 import { HEIKIN_ASHI_DEFAULT_OPTIONS, HEIKIN_ASHI_GOLD_OPTIONS, heikinAshiOptionsValid } from "./heikinAshiOptions";
 import { SUPERTREND_DEFAULT_OPTIONS, supertrendOptionsValid } from "./supertrendOptions";
 import { ReversalLevelsOptionsForm } from "./ReversalLevelsOptionsForm";
-import { REVERSAL_LEVELS_DEFAULT_OPTIONS, reversalLevelsOptionsValid } from "./reversalLevelsOptions";
+import { REVERSAL_LEVELS_DEFAULT_OPTIONS, REVERSAL_LEVELS_GOLD_OPTIONS, reversalLevelsOptionsValid } from "./reversalLevelsOptions";
 import { RangePanel } from "./RangePanel";
 import { PIVOT_BASED_DEFAULT_OPTIONS, pivotBasedOptionsValid } from "./pivotBasedOptions";
 import { SDFIB_DEFAULT_OPTIONS, sdFibOptionsValid } from "./sdFibOptions";
@@ -221,6 +223,10 @@ const MODE_COLOR = { BOUNCE: "teal", BREAKOUT: "blue", RETEST: "grape" };
 const NIFTY_REVERSAL_LEVELS_OPTION_BUYING = {
   subtitle:
     "Support / resistance levels from the 4H and 1H swing pivots of the NIFTY index (last 1–6 months, merged, kept within a price range, known only after confirmation). Three modes, any combination: bounce (rejection wick at a level), breakout (candle close or tick through a level) and break and retest. CE / PE are bought with the strike chosen at entry. Separate entry and exit timeframes, EMA / Supertrend confirmation, stop beyond the level, index target (next level or R multiple), per-trade SL / target, trailing, re-entry switches, max entries per level and per day, lots, no-entry time ranges, no-trade weekdays and day MTM target / SL. Pick one date or a range.",
+  goldSubtitle:
+    "Support / resistance levels from the 4H and 1H swing pivots of gold (1H and 4H candles from your window start; last 1–6 months, merged, kept within a range of the price). Bounce, breakout and retest trades buy gold (BUY) or sell it (SELL) at the entry, one position at a time. Every distance is in price points: the form starts with gold-sized values, change them freely. Everything closes at your window end; results in USD. Needs the gold history for the look-back months.",
+  goldHideColumns: ["Strike"],
+  goldDefaultOptions: REVERSAL_LEVELS_GOLD_OPTIONS,
   dateRange: true,
   defaultOptions: REVERSAL_LEVELS_DEFAULT_OPTIONS,
   OptionsForm: ReversalLevelsOptionsForm,
@@ -228,8 +234,8 @@ const NIFTY_REVERSAL_LEVELS_OPTION_BUYING = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} level SL${day.trailExits || day.tradeStops ? ` · ${(day.trailExits || 0) + (day.tradeStops || 0)} trail / trade SL` : ""}` },
     {
       label: "Win rate",
@@ -259,13 +265,19 @@ const NIFTY_REVERSAL_LEVELS_OPTION_BUYING = {
 
 // ---------- nifty_option_pivot_buffer ----------
 const NIFTY_OPTION_PIVOT_BUFFER = {
+  goldSubtitle:
+    "Gold pivots from the previous day's high, low and close of your window. A pivot touch arms it; entry at the pivot + a share of the gap to the next pivot, target entry + a share of the gap, SL back at the pivot (both shares typed below). BUY and SELL (mirrored gold) tick based, 1 trade lot of your gold lots; results in USD.",
+  goldHideColumns: ["Strike"],
+  goldDefaultOptions: PIVOT_BUFFER_GOLD_OPTIONS,
+  OptionsForm: PivotBufferGoldForm,
+  optionsValid: pivotBufferGoldValid,
   dateRange: true,
   subtitle: "Pivot touch → entry at pivot + 25% of the gap to the next pivot, target entry + 30% of the gap, SL back at the pivot. 1 lot, all tick based.",
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} SL` },
     {
       label: "Win rate",
@@ -319,6 +331,12 @@ const NIFTY_OPTION_PIVOT_BUFFER = {
 const isTickEntry = (t) => t.entryReason?.startsWith("Tick");
 
 const NIFTY_OPTION_PIVOT_FIXED_TARGET = {
+  goldSubtitle:
+    "Gold pivots from the previous day's high, low and close of your window. A pivot touch arms it; entry on a candle close above the pivot (avg-price rule) or a tick above it (distance typed below); fixed target in points, SL a candle close below the pivot. BUY and SELL (mirrored gold), 1 trade lot of your gold lots; results in USD.",
+  goldHideColumns: ["Strike"],
+  goldDefaultOptions: PIVOT_FIXED_GOLD_OPTIONS,
+  OptionsForm: PivotFixedGoldForm,
+  optionsValid: pivotFixedGoldValid,
   dateRange: true,
   subtitle:
     "Pivot touch arms it → entry on a candle close above the pivot (avg-price rule) or a tick at pivot + 8. " +
@@ -328,8 +346,8 @@ const NIFTY_OPTION_PIVOT_FIXED_TARGET = {
     const tick = day.trades.filter(isTickEntry).length;
     return [
       { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-      { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-      { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+      { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+      { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
       { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} SL` },
       {
         label: "Win rate",
@@ -467,8 +485,8 @@ const NIFTY_HOURLY_RANGE_TOUCH = {
     const stopped = (day.cycles || []).filter((c) => c.stoppedBy);
     return [
       { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-      { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-      { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+      { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+      { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
       { label: "Trades", value: day.totalTrades, sub: `${day.targets} cycle target · ${day.stopLosses} SL` },
       {
         label: "Win rate",
@@ -537,6 +555,10 @@ const NIFTY_HOURLY_RANGE_TOUCH_1M = NIFTY_HOURLY_RANGE_TOUCH;
 // ---------- nifty_hourly_range_touch_custom (same view + settings form) ----------
 const NIFTY_HOURLY_RANGE_TOUCH_CUSTOM = {
   ...NIFTY_HOURLY_RANGE_TOUCH,
+  goldSubtitle:
+    "Gold hourly High / Low, ranges from the start of your window (up to 5, each traded in the next hour; the last one until your window end). Touch a line → candle close beyond it with line < avg < close → BUY or SELL gold. SL = a candle close back through the line; a tick on the cycle's other line exits. Cycle / day SL and profit and per-trade profit in dollars, all set below. The window needs at least 2 hours.",
+  goldHideColumns: ["Strike"],
+  goldDefaultOptions: HOURLY_GOLD_OPTIONS,
   dateRange: true,
   defaultOptions: HOURLY_DEFAULT_OPTIONS,
   OptionsForm: HourlyOptionsForm,
@@ -550,6 +572,8 @@ const NIFTY_HOURLY_RANGE_TOUCH_CUSTOM = {
 const NIFTY_HOURLY_OPEN_CLOSE_TOUCH = {
   ...NIFTY_HOURLY_RANGE_TOUCH_CUSTOM,
   subtitle: "NIFTY hourly Open / Close (first 5 hours; upper = the larger of the hour's open and close, lower = the smaller), each traded in the next hour, with your settings below. Line touch → candle close beyond it with line < avg < close → CE / PE at the chosen strike (ATM / ITM / OTM), 1 lot. Exits: candle close back through the entry line, a NIFTY touch of the cycle's other line (that line stays armed for the next entry in the same cycle) or the limits below. A line counts as touched within the touch buffer and stays touched until an entry uses it; after a stop loss that line stays armed, after a target a fresh touch is needed. No entry limit. Pick one date or a range; a range shows overall analysis with one dropdown per day.",
+  goldSubtitle:
+    "Gold hourly Open / Close (upper = the larger of the hour's open and close, lower = the smaller), ranges from the start of your window, each traded in the next hour. Line touch → candle close beyond it with line < avg < close → BUY or SELL gold; SL, other-line exit and the dollar limits as in the High / Low version, set below.",
 };
 
 // ---------- nifty_bearish_breakout_option_buying ----------

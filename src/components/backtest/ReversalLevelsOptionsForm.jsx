@@ -21,12 +21,15 @@ const Box = ({ title, hint, right, children }) => (
 );
 
 /** Settings for Reversal_levels_strategy (nifty_reversal_levels_option_buying). */
-export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
+export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market }) => {
+  const gold = market === "xauusd" || v._gold === true;
+  const cur = gold ? "$" : "₹";
+  const place = gold ? "Gold" : "NIFTY";
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });
   const pos = (x) => Number(x) > 0;
   const whole = (x, min, max) => Number.isInteger(Number(x)) && Number(x) >= min && Number(x) <= max;
-  const money = (unit) => (unit === "points" ? "pts" : "₹");
+  const money = (unit) => (unit === "points" ? "pts" : cur);
   const tfData = PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }));
   const num = (val, onC, extra = {}) => <NumberInput value={val} onChange={onC} disabled={disabled} min={0} decimalScale={2} {...extra} />;
 
@@ -35,7 +38,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
         <Box
           title="Level timeframes"
-          hint="Support / resistance levels come from the swing highs and lows of these NIFTY candles (TradingView session candles: 1H from 09:15, 4H = 09:15-13:15 and 13:15-15:30). A level is used only after the candles that confirm it have closed."
+          hint={`Support / resistance levels come from the swing highs and lows of these ${place} candles (${gold ? "1H and 4H candles from your window start" : "TradingView session candles: 1H from 09:15, 4H = 09:15-13:15 and 13:15-15:30"}). A level is used only after the candles that confirm it have closed.`}
         >
           <Group gap="lg">
             <Switch size="sm" label="4 hour" checked={v.levelTfs.h4} onChange={(e) => sub("levelTfs", { h4: e.currentTarget.checked })} disabled={disabled || (v.levelTfs.h4 && !v.levelTfs.h1)} />
@@ -98,11 +101,11 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
           {num(v.zone, (x) => set({ zone: x }), { min: 0, step: 1, leftSection: "±", "aria-label": "Zone points", error: !(Number(v.zone) >= 0) ? "0 or more" : null })}
         </Box>
 
-        <Box title="Entry timeframe" hint="NIFTY candles the entries (bounce, breakout, retest) and the confirmation read.">
+        <Box title="Entry timeframe" hint={`${place} candles the entries (bounce, breakout, retest) and the confirmation read.`}>
           <SegmentedControl value={String(v.entryTf)} onChange={(x) => set({ entryTf: Number(x) })} data={tfData} disabled={disabled} fullWidth />
         </Box>
 
-        <Box title="Exit timeframe" hint="NIFTY candles the candle-close stop reads. Tick stops and targets always use 1-minute prices.">
+        <Box title="Exit timeframe" hint={`${place} candles the candle-close stop reads. Tick stops and targets always use 1-minute prices.`}>
           <SegmentedControl value={String(v.exitTf)} onChange={(x) => set({ exitTf: Number(x) })} data={tfData} disabled={disabled} fullWidth />
         </Box>
 
@@ -135,7 +138,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
 
         <Box
           title="Entry confirmation"
-          hint={v.confirm.type === "off" ? "Off." : v.confirm.type === "ema" ? "The last completed entry-timeframe NIFTY candle must close above the EMA for a CE, below it for a PE." : "The Supertrend of the entry-timeframe NIFTY candles must be bullish for a CE, bearish for a PE."}
+          hint={v.confirm.type === "off" ? "Off." : v.confirm.type === "ema" ? "The last completed entry-timeframe candle must close above the EMA for a CE (BUY on gold), below it for a PE (SELL on gold)." : "The Supertrend of the entry-timeframe NIFTY candles must be bullish for a CE, bearish for a PE."}
         >
           <SegmentedControl value={v.confirm.type} onChange={(x) => sub("confirm", { type: x })} data={[{ label: "Off", value: "off" }, { label: "EMA", value: "ema" }, { label: "Supertrend", value: "supertrend" }]} disabled={disabled} fullWidth />
           {v.confirm.type === "ema" && num(v.confirm.period, (x) => sub("confirm", { period: x }), { min: 1, max: 500, step: 1, allowDecimal: false, leftSection: "EMA", "aria-label": "EMA period", error: !whole(v.confirm.period, 1, 500) ? "1 to 500" : null })}
@@ -154,13 +157,14 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
 
         <Box
           title="Index target"
-          hint={v.indexTarget.kind === "off" ? "Off: only the option target, stop, trail and day limits exit." : v.indexTarget.kind === "level" ? `Exits when the NIFTY reaches the next level in the trade's direction (at least ${v.indexTarget.minDist} points away; none = no target).` : `Exits at ${v.indexTarget.rr} times the distance from the entry to the stop line.`}
+          hint={v.indexTarget.kind === "off" ? "Off: only the option target, stop, trail and day limits exit." : v.indexTarget.kind === "level" ? `Exits when the ${place} reaches the next level in the trade's direction (at least ${v.indexTarget.minDist} points away; none = no target).` : `Exits at ${v.indexTarget.rr} times the distance from the entry to the stop line.`}
         >
           <SegmentedControl value={v.indexTarget.kind} onChange={(x) => sub("indexTarget", { kind: x })} data={[{ label: "Off", value: "off" }, { label: "Next level", value: "level" }, { label: "R multiple", value: "rr" }]} disabled={disabled} fullWidth />
           {v.indexTarget.kind === "level" && num(v.indexTarget.minDist, (x) => sub("indexTarget", { minDist: x }), { min: 0, step: 5, leftSection: "min dist", "aria-label": "Minimum distance", error: !(Number(v.indexTarget.minDist) >= 0) ? "0 or more" : null })}
           {v.indexTarget.kind === "rr" && num(v.indexTarget.rr, (x) => sub("indexTarget", { rr: x }), { min: 0.1, max: 20, step: 0.5, leftSection: "R", "aria-label": "R multiple", error: !(Number(v.indexTarget.rr) > 0) ? "Above 0" : null })}
         </Box>
 
+        {!gold && (
         <Box title="Strike" hint="Chosen at the moment of entry (a CE ITM is below the ATM, a PE ITM above it).">
           <SegmentedControl value={v.strikeMode} onChange={(x) => set({ strikeMode: x })} data={[{ label: "By LTP", value: "ltp" }, { label: "ATM / ITM / OTM", value: "offset" }]} disabled={disabled} fullWidth />
           {v.strikeMode === "offset" ? (
@@ -172,13 +176,14 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
             </Group>
           )}
         </Box>
+        )}
 
         <Box
           title="Per-trade SL"
-          hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : "rupees"} below the entry price (rupees count the lots).` : "Off: only the level stop."}
+          hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : gold ? "dollars" : "rupees"} below the entry price (${gold ? "dollars" : "rupees"} count the lots).` : "Off: only the level stop."}
           right={<Switch size="sm" checked={v.tradeSl.enabled} onChange={(e) => sub("tradeSl", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Per-trade SL" />}
         >
-          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
+          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
           {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: money(v.tradeSl.unit), thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
         </Box>
 
@@ -191,7 +196,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
             <>
               <SegmentedControl value={v.tradeTarget.kind} onChange={(x) => sub("tradeTarget", { kind: x })} data={[{ label: "Fixed", value: "fixed" }, { label: "Recover loss + target", value: "recover" }]} disabled={disabled} fullWidth />
               <Group gap="xs" wrap="nowrap" align="flex-start">
-                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: "₹", value: "mtm" }]} disabled={disabled} />
+                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
                 {num(v.tradeTarget.value, (x) => sub("tradeTarget", { value: x }), { min: 0.5, step: v.tradeTarget.unit === "points" ? 5 : 500, leftSection: money(v.tradeTarget.unit), thousandSeparator: ",", "aria-label": "Target value", error: !pos(v.tradeTarget.value) ? "Above 0" : null })}
               </Group>
             </>
@@ -247,7 +252,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
                 : `Starts when the profit reaches the start; the stop then sits at the entry and moves up one step each time the profit grows by a step. Replaces the level stop once it has started.`
           }
         >
-          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
           {(v.trail.mode === "points" || v.trail.mode === "mtm") && (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               {num(v.trail.start, (x) => sub("trail", { start: x }), { min: 0.5, step: v.trail.mode === "points" ? 5 : 500, leftSection: "start", thousandSeparator: ",", "aria-label": "Trailing start", error: !pos(v.trail.start) ? "Above 0" : null })}
@@ -259,7 +264,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
 
         <Box
           title="No new entries between"
-          hint={v.noEntry.enabled ? "Only new entries are blocked; open trades run on. From is included, to is not." : "Off: entries any time from 09:17 to 15:14."}
+          hint={v.noEntry.enabled ? "Only new entries are blocked; open trades run on. From is included, to is not." : gold ? "Off: entries any time inside your trading window." : "Off: entries any time from 09:17 to 15:14."}
           right={<Switch size="sm" checked={v.noEntry.enabled} onChange={(e) => sub("noEntry", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="No entry ranges" />}
         >
           {v.noEntry.ranges.map((r, i) => {
@@ -290,10 +295,10 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled }) => {
           <Box
             key={key}
             title={label}
-            hint={key === "dayTarget" ? "Closes both sides at this combined profit (₹)." : "Closes both sides at this combined loss (₹)."}
+            hint={key === "dayTarget" ? `Closes both sides at this combined profit (${cur}).` : `Closes both sides at this combined loss (${cur}).`}
             right={<Switch size="sm" checked={v[key].enabled} onChange={(e) => sub(key, { enabled: e.currentTarget.checked })} disabled={disabled} aria-label={label} />}
           >
-            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: "₹", thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
+            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: gold ? 10 : 500, leftSection: cur, thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
           </Box>
         ))}
       </SimpleGrid>

@@ -13,6 +13,18 @@ export const HOURLY_DEFAULT_OPTIONS = {
 };
 
 // ITM = in the money (CE below ATM, PE above), OTM = out of the money
+// gold: no strike, limits in dollars (lot size from Gold settings), touch buffer in price points
+export const HOURLY_GOLD_OPTIONS = {
+  timeframe: 3,
+  strike: "ATM",
+  touchBuffer: 0.5,
+  daySl: { enabled: false, value: 100 },
+  cycleSl: { enabled: true, value: 50 },
+  dayProfit: { enabled: false, value: 150 },
+  cycleProfit: { enabled: true, value: 75 },
+  tradeProfit: { enabled: false, value: 30 },
+};
+
 export const HOURLY_STRIKES = ["ITM3", "ITM2", "ITM1", "ATM", "OTM1", "OTM2"];
 
 export const HOURLY_LIMITS = [
