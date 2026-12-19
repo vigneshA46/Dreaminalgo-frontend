@@ -48,6 +48,9 @@ import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, emaOptionsValid } from "./em
 
 // ---------- pivot_option_buying_cum ----------
 const PIVOT_OPTION_BUYING_CUM = {
+  goldSubtitle:
+    "Pivot buying on gold from the previous day's (or the day before's) pivot levels P, R1-R3, S1-S3, over your trading window. Side chart: BUY (gold) and SELL (mirrored gold) each on their own chart; Gold chart: a close above a pivot buys, below sells. Settings: candle timeframe, pivot buffer entry, close / tick stop loss, per-trade SL and target, cumulative side target, re-arm, ladder lots (each step is one of your lots), trailing SL, EMA confirmation, no-entry ranges, day target / SL (dollars). Everything is closed at the window end. Results in USD.",
+  goldHideColumns: ["Strike"],
   subtitle:
     "Pivot option buying on the previous day's (or the day before's) pivot levels P, R1–R3, S1–S3. Trade the options on their own charts, or take the signals from the NIFTY chart (close above a pivot buys a CE, close below buys a PE). Settings: candle timeframe, strike (ATM / ITM / OTM or by LTP), strike change, pivot buffer entry, close / tick stop loss, per-trade SL and target (fixed or recover loss), cumulative side target, re-arm, lots (start, max, +N after every M stops), trailing SL (points, money or Heikin Ashi), EMA / VWAP confirmation and day MTM target / SL. The defaults are the old cumulative strategy. Pick one date or a range.",
   dateRange: true,
@@ -57,8 +60,8 @@ const PIVOT_OPTION_BUYING_CUM = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.targets} target · ${day.stopLosses} pivot SL${day.trailExits || day.tradeStops ? ` · ${(day.trailExits || 0) + (day.tradeStops || 0)} trail / trade SL` : ""}` },
     {
       label: "Win rate",
@@ -167,6 +170,9 @@ const NIFTY_HEIKIN_ASHI_OPTION_BUYING = {
 
 // ---------- nifty_supertrend_option_buying ----------
 const NIFTY_SUPERTREND_OPTION_BUYING = {
+  goldSubtitle:
+    'Supertrend (period / factor are inputs) of the gold price on 1 / 3 / 5 / 15-min candles from your window start: bullish buys gold (BUY), bearish sells it (SELL). Entry on a candle close and / or a tick through the Supertrend line; optional first-entry rule; exit when the Supertrend turns. Per-trade SL and target, trailing, re-entry switches, max trades per day, ladder lots (each step is one of your lots), no-entry ranges and day target / SL (dollars). Everything is closed at the window end. Results in USD.',
+  goldHideColumns: ["Strike"],
   subtitle:
     "Supertrend (period / factor are inputs) of the NIFTY index on 1 / 3 / 5 / 15-min candles: bullish buys a CE, bearish buys a PE (strike chosen at entry: ATM / ITM / OTM / LTP). Entry on a candle close and / or a tick through the Supertrend line; an optional first-entry rule (the close beyond the first candle's close); exit when the Supertrend turns. Per-trade SL and target (points or money, fixed or recover loss), trailing (points / money / Heikin Ashi), re-entry switches after a stop / target, max trades per day, lots (+N after M stops or targets), no-entry time ranges, no-trade weekdays and day MTM target / SL. Pick one date or a range.",
   dateRange: true,
@@ -176,8 +182,8 @@ const NIFTY_SUPERTREND_OPTION_BUYING = {
 
   stats: (day, result) => [
     { label: "Day P&L", value: inr(day.dayPnl), color: pnlColor(day.dayPnl) },
-    { label: "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
-    { label: "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
+    { label: isGoldMarket() ? "BUY P&L" : "CE P&L", value: inr(day.ce.pnl), color: pnlColor(day.ce.pnl) },
+    { label: isGoldMarket() ? "SELL P&L" : "PE P&L", value: inr(day.pe.pnl), color: pnlColor(day.pe.pnl) },
     { label: "Trades", value: day.totalTrades, sub: `${day.supertrendExits || 0} Supertrend · ${day.targets} target${day.trailExits || day.tradeStops ? ` · ${(day.trailExits || 0) + (day.tradeStops || 0)} trail / trade SL` : ""}` },
     {
       label: "Win rate",

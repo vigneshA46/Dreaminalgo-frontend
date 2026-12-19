@@ -21,25 +21,27 @@ const Box = ({ title, hint, right, children }) => (
 );
 
 /** Settings for Supertrend_strategy (nifty_supertrend_option_buying). */
-export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
+export const SupertrendOptionsForm = ({ value: v, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
+  const cur = gold ? "$" : cur;
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });
   const pos = (x) => Number(x) > 0;
   const whole = (x, min, max) => Number.isInteger(Number(x)) && Number(x) >= min && Number(x) <= max;
-  const money = (unit) => (unit === "points" ? "pts" : "₹");
+  const money = (unit) => (unit === "points" ? "pts" : cur);
   const tfData = PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }));
   const num = (val, onC, extra = {}) => <NumberInput value={val} onChange={onC} disabled={disabled} min={0} decimalScale={2} {...extra} />;
 
   return (
     <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-        <Box title="Candle timeframe" hint="NIFTY candles the Supertrend is calculated on and the candle-close entry / exit read. Tick rules use 1-minute prices.">
+        <Box title="Candle timeframe" hint={`${gold ? "Gold" : "NIFTY"} candles the Supertrend is calculated on and the candle-close entry / exit read. Tick rules use 1-minute prices.`}>
           <SegmentedControl value={String(v.timeframe)} onChange={(x) => set({ timeframe: Number(x) })} data={tfData} disabled={disabled} fullWidth />
         </Box>
 
         <Box
           title="Supertrend scale"
-          hint={`Supertrend (${v.stPeriod}, ${v.stFactor}) on the NIFTY chart: bullish buys a CE, bearish buys a PE. It runs over the previous days too, so it is warmed up at 09:15.`}
+          hint={`Supertrend (${v.stPeriod}, ${v.stFactor}) on the ${gold ? "gold" : "NIFTY"} chart: ${gold ? "bullish buys gold (BUY), bearish sells it (SELL)" : "bullish buys a CE, bearish buys a PE"}. It runs over the previous days too, so it is warmed up at the start.`}
         >
           <Group gap="xs" wrap="nowrap" align="flex-start">
             {num(v.stPeriod, (x) => set({ stPeriod: x }), { min: 1, max: 100, step: 1, allowDecimal: false, leftSection: "period", "aria-label": "Supertrend period", error: !whole(v.stPeriod, 1, 100) ? "1 to 100" : null })}
@@ -49,7 +51,7 @@ export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
 
         <Box
           title="First entry: first candle close"
-          hint={v.firstCandle ? "The first entry of the day also needs the close beyond the close of the first 1-min candle (09:15): a CE above it, a PE below it. Later entries only need the Supertrend." : "Off: the first entry is taken as soon as the Supertrend says so."}
+          hint={v.firstCandle ? "The first entry of the day also needs the close beyond the close of the first 1-min candle of the day: a CE (BUY) above it, a PE (SELL) below it. Later entries only need the Supertrend." : "Off: the first entry is taken as soon as the Supertrend says so."}
           right={<Switch size="sm" checked={v.firstCandle} onChange={(e) => set({ firstCandle: e.currentTarget.checked })} disabled={disabled} aria-label="First candle close breakout" />}
         />
 
@@ -65,6 +67,7 @@ export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
           right={<Switch size="sm" checked={v.tickEntry} onChange={(e) => set({ tickEntry: e.currentTarget.checked })} disabled={disabled || (!v.closeEntry && v.tickEntry)} aria-label="Tick entry" />}
         />
 
+        {!gold && (
         <Box title="Strike" hint="Chosen at the moment of entry (a CE ITM is below the ATM, a PE ITM above it).">
           <SegmentedControl value={v.strikeMode} onChange={(x) => set({ strikeMode: x })} data={[{ label: "By LTP", value: "ltp" }, { label: "ATM / ITM / OTM", value: "offset" }]} disabled={disabled} fullWidth />
           {v.strikeMode === "offset" ? (
@@ -72,30 +75,31 @@ export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
           ) : (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               <Select value={v.ltpMode} onChange={(x) => x && set({ ltpMode: x })} data={PIVOT_LTP_MODES} allowDeselect={false} disabled={disabled} aria-label="LTP rule" w={140} />
-              {num(v.ltpValue, (x) => set({ ltpValue: x }), { min: 1, step: 10, leftSection: "₹", "aria-label": "LTP", error: !pos(v.ltpValue) ? "Enter a price" : null })}
+              {num(v.ltpValue, (x) => set({ ltpValue: x }), { min: 1, step: 10, leftSection: cur, "aria-label": "LTP", error: !pos(v.ltpValue) ? "Enter a price" : null })}
             </Group>
           )}
         </Box>
+        )}
 
         <Box
           title="Per-trade SL"
-          hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : "rupees"} below the entry price (rupees count the lots).` : "Off: only the Supertrend exit."}
+          hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : gold ? "dollars" : "rupees"} below the entry price (${gold ? "dollars" : "rupees"} count the lots).` : "Off: only the Supertrend exit."}
           right={<Switch size="sm" checked={v.tradeSl.enabled} onChange={(e) => sub("tradeSl", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Per-trade SL" />}
         >
-          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
+          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
           {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: money(v.tradeSl.unit), thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
         </Box>
 
         <Box
           title="Target"
-          hint={v.sideTarget === "trade" ? "A target on every trade from its entry price." : "No target: trades end on the Supertrend turning, a stop, trail, day limit or 15:14."}
+          hint={v.sideTarget === "trade" ? "A target on every trade from its entry price." : "No target: trades end on the Supertrend turning, a stop, trail, day limit or the end of the day."}
         >
           <SegmentedControl value={v.sideTarget} onChange={(x) => set({ sideTarget: x })} data={[{ label: "Per trade", value: "trade" }, { label: "None", value: "none" }]} disabled={disabled} fullWidth />
           {v.sideTarget === "trade" && (
             <>
               <SegmentedControl value={v.tradeTarget.kind} onChange={(x) => sub("tradeTarget", { kind: x })} data={[{ label: "Fixed", value: "fixed" }, { label: "Recover loss + target", value: "recover" }]} disabled={disabled} fullWidth />
               <Group gap="xs" wrap="nowrap" align="flex-start">
-                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: "₹", value: "mtm" }]} disabled={disabled} />
+                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
                 {num(v.tradeTarget.value, (x) => sub("tradeTarget", { value: x }), { min: 0.5, step: v.tradeTarget.unit === "points" ? 5 : 500, leftSection: money(v.tradeTarget.unit), thousandSeparator: ",", "aria-label": "Target value", error: !pos(v.tradeTarget.value) ? "Above 0" : null })}
               </Group>
             </>
@@ -151,7 +155,7 @@ export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
                 : `Starts when the profit reaches the start; the stop then sits at the entry and moves up one step each time the profit grows by a step. Replaces the Supertrend exit once it has started.`
           }
         >
-          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
           {(v.trail.mode === "points" || v.trail.mode === "mtm") && (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               {num(v.trail.start, (x) => sub("trail", { start: x }), { min: 0.5, step: v.trail.mode === "points" ? 5 : 500, leftSection: "start", thousandSeparator: ",", "aria-label": "Trailing start", error: !pos(v.trail.start) ? "Above 0" : null })}
@@ -163,7 +167,7 @@ export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
 
         <Box
           title="No new entries between"
-          hint={v.noEntry.enabled ? "Only new entries are blocked; open trades run on. From is included, to is not." : "Off: entries any time from 09:17 to 15:14."}
+          hint={v.noEntry.enabled ? "Only new entries are blocked; open trades run on. From is included, to is not." : gold ? "Off: entries any time in your trading window." : "Off: entries any time from 09:17 to 15:14."}
           right={<Switch size="sm" checked={v.noEntry.enabled} onChange={(e) => sub("noEntry", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="No entry ranges" />}
         >
           {v.noEntry.ranges.map((r, i) => {
@@ -194,10 +198,10 @@ export const SupertrendOptionsForm = ({ value: v, onChange, disabled }) => {
           <Box
             key={key}
             title={label}
-            hint={key === "dayTarget" ? "Closes both sides at this combined profit (₹)." : "Closes both sides at this combined loss (₹)."}
+            hint={key === "dayTarget" ? `Closes both sides at this combined profit (${cur}).` : `Closes both sides at this combined loss (${cur}).`}
             right={<Switch size="sm" checked={v[key].enabled} onChange={(e) => sub(key, { enabled: e.currentTarget.checked })} disabled={disabled} aria-label={label} />}
           >
-            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: "₹", thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
+            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: cur, thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
           </Box>
         ))}
 

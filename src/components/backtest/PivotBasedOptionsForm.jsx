@@ -21,13 +21,16 @@ const Box = ({ title, hint, right, children }) => (
 );
 
 /** Settings for Pivot_based_buying_strategy (pivot_option_buying_cum). */
-export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
+export const PivotBasedOptionsForm = ({ value: v, onChange, disabled, market }) => {
+  const gold = market === "xauusd";
+  const cur = gold ? "$" : cur;
+  const place = gold ? "Gold" : "NIFTY";
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });
   const index = v.mode === "index";
   const pos = (x) => Number(x) > 0;
   const whole = (x, min, max) => Number.isInteger(Number(x)) && Number(x) >= min && Number(x) <= max;
-  const money = (unit) => (unit === "points" ? "pts" : "₹");
+  const money = (unit) => (unit === "points" ? "pts" : cur);
   const tfData = PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }));
   const num = (val, onC, extra = {}) => <NumberInput value={val} onChange={onC} disabled={disabled} min={0} decimalScale={2} {...extra} />;
 
@@ -36,19 +39,21 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
         <Box
           title="Trade on"
-          hint={index ? "NIFTY chart gives the signals: a close above a pivot buys a CE, a close below buys a PE. The strike is chosen at the entry." : "Each option (CE, PE) on its own chart with its own pivots; the strike is picked at 09:16."}
+          hint={index ? gold ? "The gold chart gives the signals: a close above a pivot buys gold (BUY), a close below sells it (SELL)." : "NIFTY chart gives the signals: a close above a pivot buys a CE, a close below buys a PE. The strike is chosen at the entry." : gold ? "BUY (gold) and SELL (mirrored gold) each on their own chart with their own pivots." : "Each option (CE, PE) on its own chart with its own pivots; the strike is picked at 09:16."}
         >
-          <SegmentedControl value={v.mode} onChange={(x) => set({ mode: x, ...(x === "index" && v.confirm.type === "vwap" ? { confirm: { ...v.confirm, type: "off" } } : {}) })} data={[{ label: "Option chart", value: "option" }, { label: "Index chart", value: "index" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.mode} onChange={(x) => set({ mode: x, ...(x === "index" && v.confirm.type === "vwap" ? { confirm: { ...v.confirm, type: "off" } } : {}) })} data={[{ label: gold ? "Side chart" : "Option chart", value: "option" }, { label: gold ? "Gold chart" : "Index chart", value: "index" }]} disabled={disabled} fullWidth />
         </Box>
 
-        <Box title="Candle timeframe" hint={`${index ? "NIFTY" : "Option"} candles the candle-close entry, stop loss and confirmation read. Tick rules use 1-minute prices.`}>
+        <Box title="Candle timeframe" hint={`${index ? place : gold ? "Side" : "Option"} candles the candle-close entry, stop loss and confirmation read. Tick rules use 1-minute prices.`}>
           <SegmentedControl value={String(v.timeframe)} onChange={(x) => set({ timeframe: Number(x) })} data={tfData} disabled={disabled} fullWidth />
         </Box>
 
-        <Box title="Pivot of" hint={`${index ? "NIFTY" : "Each option"}: ${v.pivotDay === "current" ? "the previous trading day's high, low and close (the usual pivot)." : "the day before the previous trading day. Days right after an expiry have no such option data and are skipped."}`}>
+        <Box title="Pivot of" hint={`${index ? place : gold ? "Each side" : "Each option"}: ${v.pivotDay === "current" ? "the previous trading day's high, low and close (the usual pivot)." : "the day before the previous trading day. Days right after an expiry have no such option data and are skipped."}`}>
           <SegmentedControl value={v.pivotDay} onChange={(x) => set({ pivotDay: x })} data={[{ label: "Previous day", value: "current" }, { label: "Day before", value: "previous" }]} disabled={disabled} fullWidth />
         </Box>
 
+        {!gold && (
+          <>
         <Box title="Strike" hint={index ? "Chosen at the moment of entry (CE below / PE above the ATM for ITM)." : "Picked at 09:16 on the option chain."}>
           <SegmentedControl value={v.strikeMode} onChange={(x) => set({ strikeMode: x })} data={[{ label: "By LTP", value: "ltp" }, { label: "ATM / ITM / OTM", value: "offset" }]} disabled={disabled} fullWidth />
           {v.strikeMode === "offset" ? (
@@ -56,7 +61,7 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
           ) : (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               <Select value={v.ltpMode} onChange={(x) => x && set({ ltpMode: x })} data={PIVOT_LTP_MODES} allowDeselect={false} disabled={disabled} aria-label="LTP rule" w={140} />
-              {num(v.ltpValue, (x) => set({ ltpValue: x }), { min: 1, step: 10, leftSection: "₹", "aria-label": "LTP", error: !pos(v.ltpValue) ? "Enter a price" : null })}
+              {num(v.ltpValue, (x) => set({ ltpValue: x }), { min: 1, step: 10, leftSection: cur, "aria-label": "LTP", error: !pos(v.ltpValue) ? "Enter a price" : null })}
             </Group>
           )}
         </Box>
@@ -72,6 +77,9 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
           </Group>
         </Box>
 
+          </>
+        )}
+
         <Box
           title="Pivot buffer entry"
           hint={v.buffer.enabled ? `Buys on the tick ${index ? "that is" : ""} ${v.buffer.value} points beyond the armed pivot (above it; for the index PE side below it). Also the point-based entry after re-arming.` : "Off: only candle-close entries."}
@@ -80,30 +88,30 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
           {num(v.buffer.value, (x) => sub("buffer", { value: x }), { disabled: disabled || !v.buffer.enabled, min: 0.5, step: 1, leftSection: "pts", "aria-label": "Buffer points", error: v.buffer.enabled && !pos(v.buffer.value) ? "Above 0" : null })}
         </Box>
 
-        <Box title="Stop loss on the pivot" hint={`${index ? "On the NIFTY chart. " : ""}${v.slType === "both" ? "Exits on a candle close back through the pivot, or a tick beyond it by the buffer." : v.slType === "close" ? "Exits when a candle closes back through the pivot." : "Exits when the price trades the buffer beyond the pivot."}`}>
+        <Box title="Stop loss on the pivot" hint={`${index ? `On the ${place} chart. ` : ""}${v.slType === "both" ? "Exits on a candle close back through the pivot, or a tick beyond it by the buffer." : v.slType === "close" ? "Exits when a candle closes back through the pivot." : "Exits when the price trades the buffer beyond the pivot."}`}>
           <SegmentedControl value={v.slType} onChange={(x) => set({ slType: x })} data={[{ label: "Close + tick", value: "both" }, { label: "Close", value: "close" }, { label: "Tick", value: "tick" }]} disabled={disabled} fullWidth />
           {num(v.slBuffer, (x) => set({ slBuffer: x }), { disabled: disabled || v.slType === "close", min: 0, step: 1, leftSection: "buf", "aria-label": "Tick stop buffer", error: !(Number(v.slBuffer) >= 0) ? "0 or more" : null })}
         </Box>
 
         <Box
           title="Per-trade SL"
-          hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : "rupees"} below the entry price (rupees count the lots).` : "Off: only the pivot stop."}
+          hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : gold ? "dollars" : "rupees"} below the entry price (${gold ? "dollars" : "rupees"} count the lots).` : "Off: only the pivot stop."}
           right={<Switch size="sm" checked={v.tradeSl.enabled} onChange={(e) => sub("tradeSl", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Per-trade SL" />}
         >
-          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
+          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
           {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: money(v.tradeSl.unit), thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
         </Box>
 
         <Box
           title="Target"
-          hint={v.sideTarget === "cumulative" ? "Cumulative side target: ₹3,250, then +₹3,250 each time (the old behaviour)." : v.sideTarget === "trade" ? "A target on every trade from its entry price." : "No target: trades end on a stop, trail, day limit or 15:14."}
+          hint={v.sideTarget === "cumulative" ? gold ? "Cumulative side target: 50 points of the side, then +50 each time." : "Cumulative side target: ₹3,250, then +₹3,250 each time (the old behaviour)." : v.sideTarget === "trade" ? "A target on every trade from its entry price." : "No target: trades end on a stop, trail, day limit or the end of the day."}
         >
           <SegmentedControl value={v.sideTarget} onChange={(x) => set({ sideTarget: x })} data={[{ label: "Cumulative", value: "cumulative" }, { label: "Per trade", value: "trade" }, { label: "None", value: "none" }]} disabled={disabled} fullWidth />
           {v.sideTarget === "trade" && (
             <>
               <SegmentedControl value={v.tradeTarget.kind} onChange={(x) => sub("tradeTarget", { kind: x })} data={[{ label: "Fixed", value: "fixed" }, { label: "Recover loss + target", value: "recover" }]} disabled={disabled} fullWidth />
               <Group gap="xs" wrap="nowrap" align="flex-start">
-                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: "₹", value: "mtm" }]} disabled={disabled} />
+                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
                 {num(v.tradeTarget.value, (x) => sub("tradeTarget", { value: x }), { min: 0.5, step: v.tradeTarget.unit === "points" ? 5 : 500, leftSection: money(v.tradeTarget.unit), thousandSeparator: ",", "aria-label": "Target value", error: !pos(v.tradeTarget.value) ? "Above 0" : null })}
               </Group>
             </>
@@ -116,7 +124,7 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
           right={<Switch size="sm" checked={v.rearm} onChange={(e) => set({ rearm: e.currentTarget.checked })} disabled={disabled} aria-label="Re-arm" />}
         />
 
-        <Box title="Lots" hint="Start lot, the most it can grow to, and the lot after every target.">
+        <Box title="Lots" hint={gold ? "Ladder steps: each step is one of your lots (set in Gold settings). Start step, the most it can grow to, and the step after every target." : "Start lot, the most it can grow to, and the lot after every target."}>
           <Group gap="xs" wrap="nowrap" align="flex-start">
             {num(v.startLot, (x) => set({ startLot: x }), { min: 1, max: 100, step: 1, allowDecimal: false, leftSection: "start", "aria-label": "Start lot", error: !whole(v.startLot, 1, 100) ? "1 to 100" : null })}
             {num(v.maxLot, (x) => set({ maxLot: x }), { min: 1, max: 200, step: 1, allowDecimal: false, leftSection: "max", "aria-label": "Max lot", error: !whole(v.maxLot, Number(v.startLot) || 1, 200) ? "At least start" : null })}
@@ -144,7 +152,7 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
                 : `Starts when the profit reaches the start; the stop then sits at the entry and moves up one step each time the profit grows by a step. Replaces the pivot stop.`
           }
         >
-          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
           {(v.trail.mode === "points" || v.trail.mode === "mtm") && (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               {num(v.trail.start, (x) => sub("trail", { start: x }), { min: 0.5, step: v.trail.mode === "points" ? 5 : 500, leftSection: "start", thousandSeparator: ",", "aria-label": "Trailing start", error: !pos(v.trail.start) ? "Above 0" : null })}
@@ -169,7 +177,7 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
 
         <Box
           title="No new entries between"
-          hint={v.noEntry.enabled ? "Only new entries are blocked; open trades run on. Pivot touches still arm inside a range. From is included, to is not." : "Off: entries any time from 09:17 to 15:14."}
+          hint={v.noEntry.enabled ? "Only new entries are blocked; open trades run on. Pivot touches still arm inside a range. From is included, to is not." : gold ? "Off: entries any time in your trading window." : "Off: entries any time from 09:17 to 15:14."}
           right={<Switch size="sm" checked={v.noEntry.enabled} onChange={(e) => sub("noEntry", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="No entry ranges" />}
         >
           {v.noEntry.ranges.map((r, i) => {
@@ -200,10 +208,10 @@ export const PivotBasedOptionsForm = ({ value: v, onChange, disabled }) => {
           <Box
             key={key}
             title={label}
-            hint={key === "dayTarget" ? "Closes both sides at this combined profit (₹)." : "Closes both sides at this combined loss (₹)."}
+            hint={key === "dayTarget" ? `Closes both sides at this combined profit (${cur}).` : `Closes both sides at this combined loss (${cur}).`}
             right={<Switch size="sm" checked={v[key].enabled} onChange={(e) => sub(key, { enabled: e.currentTarget.checked })} disabled={disabled} aria-label={label} />}
           >
-            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: "₹", thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
+            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: cur, thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
           </Box>
         ))}
       </SimpleGrid>
