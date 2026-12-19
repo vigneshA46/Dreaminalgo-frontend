@@ -37,7 +37,9 @@ import {
 import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
 import api from "../../utils/api";
-import { exitColor, inr, pnlColor } from "./backtestUtils";
+import { exitColor, inr, isGoldMarket, pnlColor, setMarketMoney } from "./backtestUtils";
+import { GoldSettingsForm } from "./GoldSettingsForm";
+import { GOLD_DEFAULT_SETTINGS, goldSettingsError } from "./goldSettings";
 import { DayCharts, LazyDayCharts } from "./DayCharts";
 import { PdfButton } from "./PdfButton";
 import { AnalyticsPanels } from "./AnalyticsPanels";
@@ -72,7 +74,7 @@ const eventColor = {
 
 export const SideBadge = ({ side }) => (
   <Badge color={side === "CE" ? "green" : "red"} variant="light" miw={44}>
-    {side}
+    {isGoldMarket() ? (side === "CE" ? "BUY" : "SELL") : side}
   </Badge>
 );
 
@@ -614,6 +616,22 @@ const RangeProgress = ({ progress, onStop, stopping }) => {
 
 const BacktestRunPage = ({ config }) => {
   const navigate = useNavigate();
+  // the market was picked on the Backtest page (gold needs the forex flag; the backend checks it again)
+  const gold = config.market === "xauusd";
+  setMarketMoney(config.market); // every inr() below prints the market's currency
+  const [gs, setGs] = useState(GOLD_DEFAULT_SETTINGS);
+  const [goldRange, setGoldRange] = useState(null); // { from, to } of the stored gold bars
+  useEffect(() => {
+    if (!gold) return;
+    api
+      .get("/api/market-data/forex/instruments")
+      .then((res) => {
+        const i = (res.data.instruments || []).find((x) => x.key === "xauusd");
+        if (i?.available) setGoldRange({ from: dayjs(i.from).format("YYYY-MM-DD"), to: dayjs(i.to).format("YYYY-MM-DD") });
+      })
+      .catch(() => {});
+  }, [gold]);
+  const marketBody = gold ? { market: "xauusd", marketSettings: gs } : {};
 
   const [date, setDate] = useState(null);
   const [toDate, setToDate] = useState(null);
@@ -641,14 +659,14 @@ const BacktestRunPage = ({ config }) => {
   // the dates the stored data covers for this backtest (futures backtests: the futures history)
   const avail = config.needsFutures ? cfRange?.futures : cfRange;
   const cfFrom = avail?.from ? dayjs(avail.from).add(4, "day").format("YYYY-MM-DD") : null;
-  const minDate = useCf && cfFrom ? cfFrom : dayjs().subtract(5, "year").add(1, "day").format("YYYY-MM-DD");
-  const maxDate = useCf && avail?.to && avail.to < yesterday ? avail.to : yesterday;
+  const minDate = gold ? (goldRange ? dayjs(goldRange.from).add(4, "day").format("YYYY-MM-DD") : yesterday) : useCf && cfFrom ? cfFrom : dayjs().subtract(5, "year").add(1, "day").format("YYYY-MM-DD");
+  const maxDate = gold ? (goldRange && goldRange.to < yesterday ? goldRange.to : yesterday) : useCf && avail?.to && avail.to < yesterday ? avail.to : yesterday;
   const isWeekend = (d) => [0, 6].includes(dayjs(d).day());
 
   const optionsOk = !options || !config.optionsValid || config.optionsValid(options);
-  const maxSpan = useCf ? 400 : 31; // days per run: Dhan data is limited by the platform's quota, the stored Cloudflare data is not
+  const maxSpan = useCf || gold ? 400 : 31; // days per run: Dhan data is limited by the platform's quota, the stored Cloudflare data is not
   const rangeOk = !range || !toDate || (!dayjs(toDate).isBefore(dayjs(date), "day") && dayjs(toDate).diff(dayjs(date), "day") < maxSpan); // no To date = one day
-  const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!avail) && !(config.cloudflareOnly && !config.canCloudflare);
+  const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!avail) && (!gold || (!!goldRange && !goldSettingsError(gs))) && !(config.cloudflareOnly && !config.canCloudflare);
 
   // switching to Cloudflare data: ask which dates it covers (once)
   useEffect(() => {
@@ -691,7 +709,7 @@ const BacktestRunPage = ({ config }) => {
     }
   };
   const autoSave = (token) => {
-    if (config.canWrite && token && !useCf) doSave(token); // runs on the Cloudflare data are never saved
+    if (config.canWrite && token && !useCf && !gold) doSave(token); // runs on the Cloudflare data are never saved
   };
   const keepOld = () => {
     if (save.phase !== "conflict") return;
@@ -702,7 +720,7 @@ const BacktestRunPage = ({ config }) => {
   // date range: start a background job, then poll it; finished days show up while the rest runs
   const runRange = async (day, last) => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const body = { date: day, toDate: last, ...(useCf ? { dataSource: "cloudflare" } : {}), ...(options ? { options } : {}) };
+    const body = { date: day, toDate: last, ...(useCf && !gold ? { dataSource: "cloudflare" } : {}), ...marketBody, ...(options ? { options } : {}) };
     const started = await authed(() => api.post(`/api/backtest-access/my/start/${config.key}`, body));
     const id = started.data.jobId;
     jobRef.current = id;
@@ -781,7 +799,7 @@ const BacktestRunPage = ({ config }) => {
       }
       let res;
       try {
-        res = await api.post(url, { date: day, ...(useCf ? { dataSource: "cloudflare" } : {}), ...(options ? { options } : {}) });
+        res = await api.post(url, { date: day, ...(useCf && !gold ? { dataSource: "cloudflare" } : {}), ...marketBody, ...(options ? { options } : {}) });
       } catch (err) {
         // session expired: refresh once, then retry (axios directly to keep the server's error message)
         if (err.response?.status !== 401) throw err;
@@ -791,7 +809,7 @@ const BacktestRunPage = ({ config }) => {
           window.location.href = "/auth/login";
           return;
         }
-        res = await api.post(url, { date: day, ...(useCf ? { dataSource: "cloudflare" } : {}), ...(options ? { options } : {}) });
+        res = await api.post(url, { date: day, ...(useCf && !gold ? { dataSource: "cloudflare" } : {}), ...marketBody, ...(options ? { options } : {}) });
       }
       setResult(res.data);
       autoSave(res.data.saveToken);
@@ -831,7 +849,7 @@ const BacktestRunPage = ({ config }) => {
             This backtest runs on the stored NIFTY futures data only. Ask an admin for Cloudflare access to use it.
           </Alert>
         )}
-        {(config.canCloudflare || config.cloudflareOnly) && (
+        {!gold && (config.canCloudflare || config.cloudflareOnly) && (
           <Switch
             mb="md"
             label="Use Cloudflare data"
@@ -846,6 +864,11 @@ const BacktestRunPage = ({ config }) => {
             onChange={(e) => setUseCf(e.currentTarget.checked)}
             disabled={loading || !!config.cloudflareOnly}
           />
+        )}
+        {gold && (
+          <Box mb="md">
+            <GoldSettingsForm value={gs} onChange={setGs} disabled={loading} />
+          </Box>
         )}
         <SimpleGrid cols={{ base: 1, sm: 2, lg: range ? 3 : 2 }} spacing="md" maw={range ? 960 : 640}>
           <DateInput
@@ -887,11 +910,11 @@ const BacktestRunPage = ({ config }) => {
         </SimpleGrid>
         {config.OptionsForm && options && (
           <Box mt="md">
-            <config.OptionsForm value={options} onChange={setOptions} disabled={loading} />
+            <config.OptionsForm value={options} onChange={setOptions} disabled={loading} market={config.market} />
           </Box>
         )}
         <Text size="xs" c="dimmed" mt="sm">
-          Pick any weekday up to yesterday{range ? ` (a range of up to ${useCf ? 400 : 31} days; leave To date empty for one day with full details)` : ""}. The backtest runs on 1-minute NIFTY option data for that day.
+          Pick any weekday up to yesterday{range ? ` (a range of up to ${useCf ? 400 : 31} days; leave To date empty for one day with full details)` : ""}. {gold ? "The backtest runs on 1-minute gold (XAUUSD) data inside your trading window; results are in USD." : "The backtest runs on 1-minute NIFTY option data for that day."}
         </Text>
       </Paper>
 

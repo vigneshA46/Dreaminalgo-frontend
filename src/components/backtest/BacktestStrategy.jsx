@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Alert, Anchor, Box, Center, Loader, SegmentedControl, Text } from "@mantine/core";
 import { IconAlertCircle, IconArrowLeft } from "@tabler/icons-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { strategyMarkets } from "./markets";
 import BacktestRunPage from "./BacktestRunPage";
 import SavedBacktests from "./SavedBacktests";
 import { STRATEGY_VIEWS } from "./strategyViews";
@@ -11,6 +12,8 @@ import { useMyBacktests } from "./useMyBacktests";
 const BacktestStrategy = () => {
   const { key } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const market = params.get("market") === "xauusd" ? "xauusd" : "nifty";
   const { loading, strategies, error } = useMyBacktests();
   const [tab, setTab] = useState("run");
 
@@ -25,7 +28,7 @@ const BacktestStrategy = () => {
   const strategy = strategies.find((s) => s.key === key);
   const view = STRATEGY_VIEWS[key];
 
-  if (error || !strategy || !view) {
+  if (error || !strategy || !view || !strategyMarkets(strategy).includes(market)) {
     return (
       <Box p="md" maw={640}>
         <Anchor size="sm" onClick={() => navigate("/backtest")} mb="sm" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
@@ -43,9 +46,20 @@ const BacktestStrategy = () => {
   const canRead = !!strategy.can_read;
   const canWrite = !!strategy.can_write;
   const canCloudflare = !!strategy.can_cloudflare;
-  const config = { ...view, key, title: strategy.title, subtitle: strategy.description, canWrite, canCloudflare };
+  const gold = market === "xauusd";
+  const config = {
+    ...view,
+    key,
+    title: strategy.title,
+    subtitle: gold && view.goldSubtitle ? view.goldSubtitle : strategy.description,
+    // columns that only make sense for NIFTY options (strikes ...) are left out on gold
+    tradeColumns: gold && view.goldHideColumns ? view.tradeColumns.filter((c) => !view.goldHideColumns.includes(c.header)) : view.tradeColumns,
+    canWrite,
+    canCloudflare,
+    market,
+  };
 
-  if (!canRead) return <BacktestRunPage config={config} />;
+  if (!canRead || gold) return <BacktestRunPage config={config} />; // gold runs are not stored, so there is no list of previous ones
 
   const active = canRun ? tab : "saved";
   return (
