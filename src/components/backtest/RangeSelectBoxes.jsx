@@ -26,7 +26,7 @@ export const RangeSelectBoxes = ({ value: v, onChange, disabled, singleHint }) =
 
   return (
     <>
-        <Box title="Range tracked by" hint={`${v.tracking.kind === "candle" ? "One candle from the start time" : "Everything between from and to"}${rangeEnd(v.tracking) ? `; the range is complete at ${rangeEnd(v.tracking)} and nothing trades before that` : ""}.`}>
+        <Box title="Range tracked by" hint={`${v.tracking.kind === "candle" ? "One candle from the start time" : "Everything between from and to"}${rangeEnd(v.tracking, v._gold) ? `; the range is complete at ${rangeEnd(v.tracking, v._gold)} and nothing trades before that` : ""}.`}>
           <SegmentedControl value={v.tracking.kind} onChange={(x) => sub("tracking", { kind: x })} data={[{ label: "Candle", value: "candle" }, { label: "Time", value: "time" }]} disabled={disabled} fullWidth />
           {v.tracking.kind === "candle" ? (
             <Group gap="xs" wrap="nowrap" align="flex-start">
@@ -42,7 +42,7 @@ export const RangeSelectBoxes = ({ value: v, onChange, disabled, singleHint }) =
               <input type="time" value={v.tracking.to} onChange={(e) => sub("tracking", { to: e.target.value })} disabled={disabled} aria-label="To" style={{ flex: 1, padding: 6, borderRadius: 6, border: "1px solid var(--mantine-color-gray-4)" }} />
             </Group>
           )}
-          {!rangeEnd(v.tracking) && <Text size="xs" c="red">Enter valid times (from before to).</Text>}
+          {!rangeEnd(v.tracking, v._gold) && <Text size="xs" c="red">Enter valid times (from before to).</Text>}
         </Box>
 
         <Box title="Range lines" hint={v.basis === "highlow" ? "Upper line = highest high, lower line = lowest low of the range." : v.basis === "openclose" ? "Upper line = the larger of the open and the close, lower line = the smaller." : singleHint}>

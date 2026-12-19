@@ -6,7 +6,7 @@ const BASIS = { highlow: "high / low", openclose: "open / close", close: "close"
 /** The day's range lines: per option (option mode) or of the NIFTY (index mode). */
 export const RangePanel = ({ range }) => {
   if (!range) return null;
-  const rows = range.NIFTY ? [["NIFTY", range.NIFTY]] : [["CE", range.CE], ["PE", range.PE]].filter((r) => r[1]);
+  const rows = range.NIFTY ? [["NIFTY", range.NIFTY]] : range.Gold ? [["Gold", range.Gold]] : [["CE", range.CE], ["PE", range.PE]].filter((r) => r[1]);
   if (!rows.length) return null;
   return (
     <Paper withBorder radius="md" p="md">

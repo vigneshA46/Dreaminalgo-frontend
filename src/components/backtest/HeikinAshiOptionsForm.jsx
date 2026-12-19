@@ -23,7 +23,10 @@ const Box = ({ title, hint, right, children }) => (
 );
 
 /** Settings for Heikin_ashi_strategy (nifty_heikin_ashi_option_buying). */
-export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
+export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled, market }) => {
+  const gold = market === "xauusd" || v._gold === true;
+  const cur = gold ? "$" : "₹";
+  const place = gold ? "Gold" : "NIFTY";
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });
   const pos = (x) => Number(x) > 0;
@@ -33,7 +36,7 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
   const candleTrail = v.trail.mode === "candle";
   const useRange = v.entryLine === "range";
   const rangeStop = useRange && v.stopFrom === "range";
-  const money = v.tradeTarget.unit === "points" ? "pts" : "₹";
+  const money = v.tradeTarget.unit === "points" ? "pts" : cur;
 
   return (
     <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
@@ -45,7 +48,7 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
           <SegmentedControl value={v.mode} onChange={(x) => set({ mode: x, ...(x === "index" && v.confirm.type === "vwap" ? { confirm: { ...v.confirm, type: "off" } } : {}) })} data={[{ label: "Option chart", value: "option" }, { label: "Index chart", value: "index" }]} disabled={disabled} fullWidth />
         </Box>
 
-        <Box title="Candle timeframe" hint={`${v.timeframe}-min Heikin Ashi candles of the ${index ? "NIFTY" : "CE and the PE"} chart.`}>
+        <Box title="Candle timeframe" hint={`${v.timeframe}-min Heikin Ashi candles of the ${index ? place : gold ? "BUY and the SELL" : "CE and the PE"} chart.`}>
           <SegmentedControl value={String(v.timeframe)} onChange={(x) => set({ timeframe: Number(x) })} data={PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }))} disabled={disabled} fullWidth />
         </Box>
 
@@ -87,6 +90,8 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
           </>
         )}
 
+        {!gold && (
+          <>
         <Box title="Strike" hint={`${index ? "Chosen at the moment of entry" : "Picked at 09:16 and kept for the day"} (a CE ITM is below the ATM, a PE ITM above it).`}>
           <SegmentedControl value={v.strikeMode} onChange={(x) => set({ strikeMode: x })} data={[{ label: "By LTP", value: "ltp" }, { label: "ATM / ITM / OTM", value: "offset" }]} disabled={disabled} fullWidth />
           {v.strikeMode === "offset" ? (
@@ -94,12 +99,15 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
           ) : (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               <Select value={v.ltpMode} onChange={(x) => x && set({ ltpMode: x })} data={PIVOT_LTP_MODES} allowDeselect={false} disabled={disabled} aria-label="LTP rule" w={140} />
-              {num(v.ltpValue, (x) => set({ ltpValue: x }), { min: 1, step: 10, leftSection: "₹", "aria-label": "LTP", error: !pos(v.ltpValue) ? "Enter a price" : null })}
+              {num(v.ltpValue, (x) => set({ ltpValue: x }), { min: 1, step: 10, leftSection: cur, "aria-label": "LTP", error: !pos(v.ltpValue) ? "Enter a price" : null })}
             </Group>
           )}
         </Box>
 
-        <Box title="Trade time" hint="No entry before the start; an open trade is closed at the square-off time (latest 15:14).">
+          </>
+        )}
+
+        <Box title="Trade time" hint={gold ? "UTC, inside your trading window. Blank = 5 minutes after the window start / the window end." : "No entry before the start; an open trade is closed at the square-off time (latest 15:14)."}>
           <Group gap="xs" grow align="flex-start">
             <TextInput type="time" label="Start" value={v.tradeStart} onChange={(e) => set({ tradeStart: e.currentTarget.value })} disabled={disabled} />
             <TextInput type="time" label="Square off" value={v.squareOff} onChange={(e) => set({ squareOff: e.currentTarget.value })} disabled={disabled} />
@@ -124,8 +132,8 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
           right={<Switch size="sm" checked={v.tradeSl.enabled} onChange={(e) => sub("tradeSl", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Per-trade SL" />}
         >
           <Group gap="xs" wrap="nowrap" align="flex-start">
-            <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Pts", value: "points" }, { label: "₹", value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} />
-            {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: v.tradeSl.unit === "points" ? "pts" : "₹", thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
+            <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} />
+            {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: v.tradeSl.unit === "points" ? "pts" : cur, thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
           </Group>
         </Box>
 
@@ -138,7 +146,7 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
             <>
               <SegmentedControl value={v.tradeTarget.kind} onChange={(x) => sub("tradeTarget", { kind: x })} data={[{ label: "Fixed", value: "fixed" }, { label: "Recover loss + target", value: "recover" }]} disabled={disabled} fullWidth />
               <Group gap="xs" wrap="nowrap" align="flex-start">
-                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: "₹", value: "mtm" }]} disabled={disabled} />
+                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
                 {num(v.tradeTarget.value, (x) => sub("tradeTarget", { value: x }), { min: 0.5, step: v.tradeTarget.unit === "points" ? 5 : 500, leftSection: money, thousandSeparator: ",", "aria-label": "Target value", error: !pos(v.tradeTarget.value) ? "Above 0" : null })}
               </Group>
             </>
@@ -155,7 +163,7 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
                 : "Starts when the option's profit reaches the start; the stop then sits at the entry and moves up one step each time the profit grows by a step."
           }
         >
-          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: "MTM ₹", value: "mtm" }, { label: "Candle low", value: "candle" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Candle low", value: "candle" }]} disabled={disabled} fullWidth />
           {candleTrail && (
             <>
               <SegmentedControl value={v.trail.candle} onChange={(x) => sub("trail", { candle: x })} data={[{ label: "Previous candle", value: "previous" }, { label: "Previous's previous", value: "previous2" }]} disabled={disabled} fullWidth />
@@ -176,10 +184,10 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled }) => {
           <Box
             key={key}
             title={label}
-            hint={key === "dayTarget" ? "Closes the open trade and stops for the day at this profit (₹)." : "Closes the open trade and stops for the day at this loss (₹)."}
+            hint={key === "dayTarget" ? `Closes the open trade and stops for the day at this profit (${cur}).` : `Closes the open trade and stops for the day at this loss (${cur}).`}
             right={<Switch size="sm" checked={v[key].enabled} onChange={(e) => sub(key, { enabled: e.currentTarget.checked })} disabled={disabled} aria-label={label} />}
           >
-            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: "₹", thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
+            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: cur, thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
           </Box>
         ))}
       </SimpleGrid>

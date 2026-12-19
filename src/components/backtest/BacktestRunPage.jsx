@@ -649,7 +649,7 @@ const BacktestRunPage = ({ config }) => {
   // saving (users with write rights): idle | saving | saved | error | conflict
   const [save, setSave] = useState({ phase: "idle" });
   const aliveRef = useRef(true);
-  const [options, setOptions] = useState(config.defaultOptions || null);
+  const [options, setOptions] = useState((config.market === "xauusd" && config.goldDefaultOptions) || config.defaultOptions || null);
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);

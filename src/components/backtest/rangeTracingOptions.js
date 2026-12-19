@@ -58,6 +58,11 @@ export const parseEmaLengths = (text) => {
 
 export const rangeTimesError = (o) => {
   const ok = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x ?? "");
+  if (o._gold) {
+    // gold: blank = from the window start / to the window end; the backend checks the times against the window
+    if ((o.tradeStart && !ok(o.tradeStart)) || (o.squareOff && !ok(o.squareOff))) return "Enter valid times (HH:MM, UTC)";
+    return o.tradeStart && o.squareOff && o.tradeStart >= o.squareOff ? "Trade start must be before square off" : null;
+  }
   if (!ok(o.tradeStart) || o.tradeStart < "09:16") return "Trade start: from 09:16";
   if (!ok(o.squareOff) || o.squareOff > "15:14") return "Square off: up to 15:14";
   return o.tradeStart < o.squareOff ? null : "Trade start must be before square off";
@@ -96,15 +101,18 @@ const okTime = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 const toMin = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
 
 /** end of the tracked range (HH:MM) or null when the inputs are not valid */
-export const rangeEnd = (t) => {
+export const rangeEnd = (t, gold = false) => {
+  // gold: a blank box means "from my trading window start" (the backend fills it in)
+  if (gold && (t.kind === "candle" ? !t.start : !t.from || !t.to) && RANGE_TRACKING_TF.includes(Number(t.kind === "candle" ? t.tf : 15))) return "the window start + the range length";
   if (t.kind === "candle") return okTime(t.start) && RANGE_TRACKING_TF.includes(Number(t.tf)) ? `${String(Math.floor((toMin(t.start) + Number(t.tf)) / 60)).padStart(2, "0")}:${String((toMin(t.start) + Number(t.tf)) % 60).padStart(2, "0")}` : null;
   return okTime(t.from) && okTime(t.to) && t.from < t.to ? t.to : null;
 };
 const rangeStart = (t) => (t.kind === "candle" ? t.start : t.from);
 
 /** the tracked window is complete and lies between 09:15 and 15:00 */
-export const trackingValid = (t) => {
-  const end = rangeEnd(t);
+export const trackingValid = (t, gold = false) => {
+  const end = rangeEnd(t, gold);
+  if (gold) return !!end; // the backend checks the range against your trading window
   return !!end && rangeStart(t) >= "09:15" && end <= "15:00";
 };
 
@@ -112,7 +120,7 @@ export const trackingValid = (t) => {
 export const rangeTracingOptionsValid = (o) => {
   return (
     extrasValid(o) &&
-    trackingValid(o.tracking) &&
+    trackingValid(o.tracking, o._gold) &&
     !(Array.isArray(o.skipWeekdays) && o.skipWeekdays.length >= 5) &&
     (o.closeEntry || (o.pointEntry.enabled && Number(o.pointEntry.value) >= 0)) &&
     (!o.pointEntry.enabled || Number(o.pointEntry.value) >= 0) &&
@@ -134,4 +142,14 @@ export const rangeTracingOptionsValid = (o) => {
     (!o.dayTarget.enabled || pos(o.dayTarget.value)) &&
     (!o.daySl.enabled || pos(o.daySl.value))
   );
+};
+
+/** the same settings for gold: no clock defaults, the times are typed in UTC (blank = from the window start / to the window end) */
+export const RANGE_TRACING_GOLD_OPTIONS = {
+  ...RANGE_TRACING_DEFAULT_OPTIONS,
+  _gold: true,
+  tradeStart: "",
+  squareOff: "",
+  tracking: { kind: "candle", start: "", tf: 15, from: "", to: "" },
+  noEntry: { enabled: false, ranges: [{ from: "", to: "" }] },
 };

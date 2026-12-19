@@ -23,7 +23,7 @@ const Box = ({ title, hint, right, children }) => (
 /** Settings for Pivot_based_buying_strategy (pivot_option_buying_cum). */
 export const PivotBasedOptionsForm = ({ value: v, onChange, disabled, market }) => {
   const gold = market === "xauusd";
-  const cur = gold ? "$" : cur;
+  const cur = gold ? "$" : "₹";
   const place = gold ? "Gold" : "NIFTY";
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });

@@ -23,7 +23,7 @@ const Box = ({ title, hint, right, children }) => (
 /** Settings for Supertrend_strategy (nifty_supertrend_option_buying). */
 export const SupertrendOptionsForm = ({ value: v, onChange, disabled, market }) => {
   const gold = market === "xauusd";
-  const cur = gold ? "$" : cur;
+  const cur = gold ? "$" : "₹";
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });
   const pos = (x) => Number(x) > 0;
