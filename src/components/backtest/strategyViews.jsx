@@ -1,7 +1,7 @@
 import React from "react";
 import { Badge, SimpleGrid, Text } from "@mantine/core";
 import { ExitCell, PivotPnlPanel, PriceTime, SideBadge } from "./BacktestRunPage";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 import { LevelsTable, SupertrendPanel, TargetsReachedPanel } from "./LevelBreakoutPanels";
 import { HourlyCyclesPanel } from "./HourlyCyclesPanel";
 import { HourlyOptionsForm } from "./HourlyOptionsForm";
@@ -613,6 +613,9 @@ const NIFTY_BEARISH_BREAKOUT_OPTION_BUYING = {
 // ---------- nifty_hull_ma_option_buying ----------
 const NIFTY_HULL_MA_OPTION_BUYING = {
   dateRange: true,
+  goldSubtitle:
+    "Hull MA 24 on gold candles (your timeframe, starting at your window start). The colour 15 minutes after the window start is the starting colour; every later candle close with a new colour is a signal: green buys gold (BUY), red sells it (SELL), and the other side is closed. Your lots, optional per-trade target / SL (price points; flat until the next colour change), optional day target and day SL (dollars), everything is closed at the window end. Results in USD.",
+  goldHideColumns: ["Strike"],
   subtitle:
     "Hull MA 24 on NIFTY candles (your timeframe). The colour at 09:30 is the starting colour; every later candle close with a new colour is a signal — " +
     "green buys CE, red buys PE (ATM or ITM1–ITM5 from that candle's close), and the other side is closed. 1 lot, optional per-trade target / SL (option points; flat until the next colour change), optional day MTM target and day MTM SL, square off 15:14.",
@@ -630,7 +633,7 @@ const NIFTY_HULL_MA_OPTION_BUYING = {
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : "ran to 15:14" },
+    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : `ran to ${result.params?.tradeEnd || "15:14"}` },
   ],
 
   tradeColumns: [
@@ -658,7 +661,7 @@ const NIFTY_HULL_MA_OPTION_BUYING = {
             {t.signalColor}
           </Badge>
           <Text size="xs" c="dimmed">
-            {t.signalCandle.start}–{t.signalCandle.end} · NIFTY {t.signalCandle.close}
+            {t.signalCandle.start}–{t.signalCandle.end} · {isGoldMarket() ? "Gold" : "NIFTY"} {t.signalCandle.close}
           </Text>
         </>
       ),
@@ -676,6 +679,9 @@ const NIFTY_HULL_MA_OPTION_BUYING = {
 
 // ---------- nifty_ema_crossover_retest_option_buying ----------
 const NIFTY_EMA_CROSSOVER_RETEST_OPTION_BUYING = {
+  goldSubtitle:
+    "EMA 5 / EMA 10 on gold candles of your timeframe. EMA 5 crosses EMA 10, a later candle closes beyond EMA 10, a later candle retests EMA 5, then entry: bullish buys gold (BUY), bearish sells it (SELL). The reverse crossover is both the stop and the target. Optional day target / SL (dollars); everything is closed at the window end. Results in USD.",
+  goldHideColumns: ["Strike"],
   subtitle:
     "NIFTY EMA 5 / EMA 10 on your timeframe. EMA 5 crosses EMA 10 → a later candle closes beyond EMA 10 → a later candle retests EMA 5 → entry: bullish buys CE, bearish buys PE " +
     "(ATM or ITM1–ITM4, 1 lot). Exit on the reverse crossover. Optional day MTM target and day MTM SL, square off 15:14. Pick one date or a range; a range shows overall analysis with one dropdown per day.",
@@ -694,7 +700,7 @@ const NIFTY_EMA_CROSSOVER_RETEST_OPTION_BUYING = {
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : "ran to 15:14" },
+    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : `ran to ${result.params?.tradeEnd || "15:14"}` },
   ],
 
   tradeColumns: [
@@ -748,6 +754,9 @@ const NIFTY_EMA_CROSSOVER_RETEST_OPTION_BUYING = {
 
 // ---------- nifty_ema_supertrend_option_buying ----------
 const NIFTY_EMA_SUPERTREND_OPTION_BUYING = {
+  goldSubtitle:
+    "EMA 5 / EMA 10 crossover with retest, filtered by Supertrend (10, 1.5) on gold candles of your timeframe. A candle must close beyond EMA 10 with the Supertrend on the trade's side, then EMA 5 is retested: bullish buys gold (BUY), bearish sells it (SELL). Exit on the reverse crossover or the Supertrend turning. Optional day target / SL (dollars); everything is closed at the window end. Results in USD.",
+  goldHideColumns: ["Strike"],
   subtitle:
     "EMA 5 / EMA 10 crossover with retest, filtered by Supertrend (10, 1.5) on NIFTY candles of your timeframe. A candle must close beyond EMA 10 with the Supertrend on the trade's side, " +
     "then a candle retests EMA 5 with the Supertrend still on its side → entry: bullish buys CE, bearish buys PE (ATM or ITM1–ITM4, 1 lot). Exit when the Supertrend turns against the trade. " +
@@ -767,7 +776,7 @@ const NIFTY_EMA_SUPERTREND_OPTION_BUYING = {
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : "ran to 15:14" },
+    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : `ran to ${result.params?.tradeEnd || "15:14"}` },
   ],
 
   tradeColumns: [
@@ -832,6 +841,9 @@ const NIFTY_EMA_SUPERTREND_OPTION_BUYING = {
 
 // ---------- nifty_ema_supertrend_rejection_option_buying ----------
 const NIFTY_EMA_SUPERTREND_REJECTION_OPTION_BUYING = {
+  goldSubtitle:
+    "EMA 5 / EMA 10 with Supertrend (10, 1.5) rejection on gold candles of your timeframe: bullish buys gold (BUY), bearish sells it (SELL). Optional day target / SL (dollars); everything is closed at the window end. Results in USD.",
+  goldHideColumns: ["Strike"],
   subtitle:
     "EMA 5 / EMA 10 crossover with Supertrend (10, 1.5) confirmation, entered on a Supertrend LINE retest with rejection: after the confirming close, a candle touches the line and closes on the trade's side of it " +
     "(its colour does not matter) → entry at the next candle open: bullish buys CE, bearish buys PE (ATM or ITM1–ITM4, 1 lot). Exit at the close of the candle where the Supertrend turns against the trade. " +
@@ -851,7 +863,7 @@ const NIFTY_EMA_SUPERTREND_REJECTION_OPTION_BUYING = {
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : "ran to 15:14" },
+    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : `ran to ${result.params?.tradeEnd || "15:14"}` },
   ],
 
   tradeColumns: [
@@ -916,6 +928,9 @@ const NIFTY_EMA_SUPERTREND_REJECTION_OPTION_BUYING = {
 
 // ---------- nifty_supertrend_ema_buying_1min ----------
 const NIFTY_SUPERTREND_EMA_BUYING_1MIN = {
+  goldSubtitle:
+    "EMA 5 / EMA 10 and Supertrend (10, 1.5) on gold candles of your timeframe. The first entry of the day needs the close beyond the reference line (close of the first 1-minute candle of your window) with Supertrend and the EMA order on the same side; later entries only need Supertrend and the EMA order to agree. Lots alternate between your lots and double that. At about 23 points of trade profit half the lots are booked, the rest ride until Supertrend flips. Day target / SL (dollars) can each be switched off; everything is closed at the window end. Results in USD.",
+  goldHideColumns: ["Strike"],
   subtitle:
     "NIFTY option buying on EMA 5 / EMA 10 and Supertrend (10, 1.5) of the NIFTY index, on candles of your timeframe (1 / 3 / 5 / 15 min). The first entry of the day needs the close beyond the 09:16 line (close of the first 1-minute candle) with Supertrend and the EMA order on the same side; later entries only need Supertrend and the EMA order to agree. Buys the 200-points-in-the-money option (ITM4), lots alternate 2, 4, 2, 4. At ₹3,000 trade profit half the lots are booked, the rest ride until Supertrend flips (before ₹3,000 a flip exits everything). Day MTM target and SL can each be switched off, square off 15:14. Pick one date or a range; a range shows overall analysis with one dropdown per day.",
   dateRange: true,
@@ -933,7 +948,7 @@ const NIFTY_SUPERTREND_EMA_BUYING_1MIN = {
       value: `${result.summary?.winRatePct ?? 0}%`,
       sub: `avg win ${inr(result.summary?.avgWin)} · avg loss ${inr(result.summary?.avgLoss)}`,
     },
-    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : "ran to 15:14" },
+    { label: "Day stopped by", value: day.dayStoppedBy ? day.dayStoppedBy.replace("DAY MTM ", "") : "none", sub: day.dayStoppedBy ? "day MTM limit" : `ran to ${result.params?.tradeEnd || "15:14"}` },
   ],
 
   tradeColumns: [

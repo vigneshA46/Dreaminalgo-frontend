@@ -1,6 +1,6 @@
 import React from "react";
 import { Badge, Group, Paper, Table, Text } from "@mantine/core";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** The day's NIFTY candles with EMA 5 / EMA 10, crossovers, setup steps and the trades on their candles. */
 export const EmaCandlesPanel = ({ candles, trades = [], timeframe, warmup }) => {
@@ -18,7 +18,7 @@ export const EmaCandlesPanel = ({ candles, trades = [], timeframe, warmup }) => 
     <Paper withBorder radius="md" p="md">
       <Group justify="space-between" mb="sm">
         <Text fw={600}>
-          NIFTY {timeframe}-min candles · EMA 5 / EMA 10{withSt ? " / Supertrend (10, 1.5)" : ""} ({candles.length})
+          {isGoldMarket() ? "Gold" : "NIFTY"} {timeframe}-min candles · EMA 5 / EMA 10{withSt ? " / Supertrend (10, 1.5)" : ""} ({candles.length})
         </Text>
         <Text size="xs" c="dimmed">
           signals are read at the candle close, entries are filled at the next option tick

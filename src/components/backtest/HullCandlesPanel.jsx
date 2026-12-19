@@ -1,6 +1,6 @@
 import React from "react";
 import { Badge, Group, Paper, Table, Text } from "@mantine/core";
-import { inr, pnlColor } from "./backtestUtils";
+import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 
 /** The day's NIFTY candles with the Hull MA value and colour, the starting colour and each trade on its signal candle. */
 export const HullCandlesPanel = ({ candles, trades = [], timeframe, warmup }) => {
@@ -17,7 +17,7 @@ export const HullCandlesPanel = ({ candles, trades = [], timeframe, warmup }) =>
     <Paper withBorder radius="md" p="md">
       <Group justify="space-between" mb="sm">
         <Text fw={600}>
-          NIFTY {timeframe}-min candles · Hull MA 24 ({candles.length})
+          {isGoldMarket() ? "Gold" : "NIFTY"} {timeframe}-min candles · Hull MA 24 ({candles.length})
         </Text>
         <Text size="xs" c="dimmed">
           colour: green = Hull MA above the previous candle's value, red = not · the signal is read at the candle close

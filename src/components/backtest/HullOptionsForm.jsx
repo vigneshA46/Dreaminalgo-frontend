@@ -3,7 +3,8 @@ import { Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack,
 import { HULL_LIMITS, HULL_STRIKES, HULL_TIMEFRAMES, HULL_TRADE_LIMITS } from "./hullOptions";
 
 /** Settings for nifty_hull_ma_option_buying: candle timeframe, strike, day MTM target and day MTM SL. */
-export const HullOptionsForm = ({ value, onChange, disabled, strikes = HULL_STRIKES, timeframeHint = "NIFTY candles the Hull MA 24 is drawn on.", showStrike = true }) => {
+export const HullOptionsForm = ({ value, onChange, disabled, strikes = HULL_STRIKES, timeframeHint = "NIFTY candles the Hull MA 24 is drawn on.", showStrike = true, market }) => {
+  const gold = market === "xauusd";
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
 
   return (
@@ -21,11 +22,11 @@ export const HullOptionsForm = ({ value, onChange, disabled, strikes = HULL_STRI
             fullWidth
           />
           <Text size="xs" c="dimmed">
-            {timeframeHint}
+            {gold ? timeframeHint.replace("NIFTY candles", "Gold candles").replace(/ The 09:16 reference line always uses the first 1-minute candle\./, " The reference line always uses the first 1-minute candle of your window.") : timeframeHint}
           </Text>
         </Stack>
 
-        {showStrike && (
+        {showStrike && !gold && (
         <Stack gap={4}>
           <Text size="sm" fw={500}>
             Strike
@@ -63,9 +64,9 @@ export const HullOptionsForm = ({ value, onChange, disabled, strikes = HULL_STRI
               onChange={(v) => set(key, { value: v })}
               disabled={disabled || !value[key].enabled}
               min={1}
-              step={500}
+              step={gold ? 50 : 500}
               thousandSeparator=","
-              leftSection="₹"
+              leftSection={gold ? "$" : "₹"}
               placeholder={hint}
               aria-label={label}
               error={value[key].enabled && !(Number(value[key].value) > 0) ? "Enter an amount" : null}
