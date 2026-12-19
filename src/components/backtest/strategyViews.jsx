@@ -15,6 +15,7 @@ import { EmaCandlesPanel } from "./EmaCandlesPanel";
 import { EmaOptionsForm, EmaRejectionOptionsForm, EmaSupertrendOptionsForm, SupertrendEma1minOptionsForm } from "./EmaOptionsForm";
 import { SdLevelsPanel, SdSupertrendPanel } from "./SdFibPanels";
 import { MULTI_INDICATOR_VIEW } from "./multiIndicatorConfig";
+import { GANN_VIEW } from "./gannConfig";
 import { FUTURES_PIVOT_VWAP_VIEW } from "./futuresPivotConfig";
 import { FIRST_CANDLE_LINE_VIEW } from "./firstCandleLineConfig";
 import { RSI_EMA_VIEW } from "./rsiEmaConfig";
@@ -1052,6 +1053,7 @@ export const STRATEGY_VIEWS = {
   nifty_supertrend_option_buying: NIFTY_SUPERTREND_OPTION_BUYING,
   nifty_heikin_ashi_option_buying: NIFTY_HEIKIN_ASHI_OPTION_BUYING,
   multi_indicator_holding_strategy: MULTI_INDICATOR_VIEW,
+  nifty_gann_levels_strategy: GANN_VIEW,
   nifty_reversal_levels_option_buying: NIFTY_REVERSAL_LEVELS_OPTION_BUYING,
   nifty_option_pivot_buffer: NIFTY_OPTION_PIVOT_BUFFER,
   nifty_option_pivot_fixed_target: NIFTY_OPTION_PIVOT_FIXED_TARGET,
