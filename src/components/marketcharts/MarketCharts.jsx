@@ -533,9 +533,10 @@ const MarketCharts = () => {
       try {
         const a = await apiRequest("GET", `${BASE}/access`);
         if (!a.allowed) return alive && setState({ loading: false, allowed: false, indices: [], error: null });
-        const r = await apiRequest("GET", `${BASE}/indices`);
-        // forex (gold) lives in its own bucket: if it cannot be read the NIFTY indices still show
-        const fx = await apiRequest("GET", `${BASE}/forex/instruments`).then((x) => x.instruments).catch(() => []);
+        // NIFTY / SENSEX need the market data flag, gold needs the forex flag; either one opens the page
+        const r = a.marketData === false ? { indices: [] } : await apiRequest("GET", `${BASE}/indices`);
+        // forex (gold) lives in its own bucket: if it cannot be read the other cards still show
+        const fx = a.forex ? await apiRequest("GET", `${BASE}/forex/instruments`).then((x) => x.instruments).catch(() => []) : [];
         const forex = fx.map((f) => ({ ...f, kind: "forex", days: f.months }));
         alive && setState({ loading: false, allowed: true, indices: [...r.indices, ...forex], error: null });
       } catch {
