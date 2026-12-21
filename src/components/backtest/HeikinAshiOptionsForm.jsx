@@ -41,12 +41,14 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled, market }) 
   return (
     <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+        {!gold && (
         <Box
           title="Signals from"
           hint={index ? "NIFTY chart. CE: buy on green with open = low, exit on red with open = high. PE is the mirror: buy on red with open = high, exit on green with open = low. Stop: wick of the last such opposite candle." : "Each option's own chart. Buy: green with open = low. Stop: low of the last red candle with open = high. Exit: the next such red candle."}
         >
           <SegmentedControl value={v.mode} onChange={(x) => set({ mode: x, ...(x === "index" && v.confirm.type === "vwap" ? { confirm: { ...v.confirm, type: "off" } } : {}) })} data={[{ label: "Option chart", value: "option" }, { label: "Index chart", value: "index" }]} disabled={disabled} fullWidth />
         </Box>
+        )}
 
         <Box title="Candle timeframe" hint={`${v.timeframe}-min Heikin Ashi candles of the ${index ? place : gold ? "BUY and the SELL" : "CE and the PE"} chart.`}>
           <SegmentedControl value={String(v.timeframe)} onChange={(x) => set({ timeframe: Number(x) })} data={PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }))} disabled={disabled} fullWidth />
@@ -107,7 +109,7 @@ export const HeikinAshiOptionsForm = ({ value: v, onChange, disabled, market }) 
           </>
         )}
 
-        <Box title="Trade time" hint={gold ? "UTC, inside your trading window. Blank = 5 minutes after the window start / the window end." : "No entry before the start; an open trade is closed at the square-off time (latest 15:14)."}>
+        <Box title="Trade time" hint={gold ? "Inside your trading window (your time zone). Blank = 5 minutes after the window start / the window end." : "No entry before the start; an open trade is closed at the square-off time (latest 15:14)."}>
           <Group gap="xs" grow align="flex-start">
             <TextInput type="time" label="Start" value={v.tradeStart} onChange={(e) => set({ tradeStart: e.currentTarget.value })} disabled={disabled} />
             <TextInput type="time" label="Square off" value={v.squareOff} onChange={(e) => set({ squareOff: e.currentTarget.value })} disabled={disabled} />

@@ -9,6 +9,7 @@ export const LineOptionsForm = ({ value, onChange, disabled, market }) => {
   const set = (key, patch) => onChange({ ...value, [key]: { ...value[key], ...patch } });
   const points = value.limitUnit === "points";
   const whole = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
+  const lotOk = (v) => Number(v) >= 0.01 && Number(v) <= 100 && Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) < 1e-6;
 
   return (
     <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
@@ -170,7 +171,7 @@ export const LineOptionsForm = ({ value, onChange, disabled, market }) => {
           <Text size="sm" fw={500}>
             Starting lot
           </Text>
-          <NumberInput value={value.startLot} onChange={(v) => onChange({ ...value, startLot: v })} min={1} max={100} step={1} allowDecimal={false} disabled={disabled} aria-label="Starting lot" error={!whole(value.startLot, 1, 100) ? "1 to 100" : null} />
+          <NumberInput value={value.startLot} onChange={(v) => onChange({ ...value, startLot: v })} {...(gold ? { min: 0.01, max: 100, step: 0.01 } : { min: 1, max: 100, step: 1, allowDecimal: false })} disabled={disabled} aria-label="Starting lot" error={gold ? (!lotOk(value.startLot) ? "0.01 to 100" : null) : !whole(value.startLot, 1, 100) ? "1 to 100" : null} />
           <Text size="xs" c="dimmed">
             Lot of the first trade of each side, every day.
           </Text>
@@ -180,7 +181,7 @@ export const LineOptionsForm = ({ value, onChange, disabled, market }) => {
           <Text size="sm" fw={500}>
             Lot after a trade target
           </Text>
-          <NumberInput value={value.resetLot} onChange={(v) => onChange({ ...value, resetLot: v })} min={1} max={100} step={1} allowDecimal={false} disabled={disabled || !value.tradeTarget.enabled} aria-label="Lot reset after target" error={!whole(value.resetLot, 1, 100) ? "1 to 100" : null} />
+          <NumberInput value={value.resetLot} onChange={(v) => onChange({ ...value, resetLot: v })} {...(gold ? { min: 0.01, max: 100, step: 0.01 } : { min: 1, max: 100, step: 1, allowDecimal: false })} disabled={disabled || !value.tradeTarget.enabled} aria-label="Lot reset after target" error={!whole(value.resetLot, 1, 100) ? "1 to 100" : null} />
           <Text size="xs" c="dimmed">
             After a trade target is hit, the next entry of that side uses this lot (needs the trade target).
           </Text>
@@ -271,7 +272,7 @@ export const LineOptionsForm = ({ value, onChange, disabled, market }) => {
             </Text>
             <Switch size="sm" checked={value.lotIncrease.enabled} onChange={(e) => set("lotIncrease", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Enable lot increase on SL" />
           </Group>
-          <NumberInput value={value.lotIncrease.value} onChange={(v) => set("lotIncrease", { value: v })} min={1} max={50} step={1} allowDecimal={false} leftSection="+" disabled={disabled || !value.lotIncrease.enabled} aria-label="Lots added after SL" error={value.lotIncrease.enabled && !whole(value.lotIncrease.value, 1, 50) ? "1 to 50" : null} />
+          <NumberInput value={value.lotIncrease.value} onChange={(v) => set("lotIncrease", { value: v })} {...(gold ? { min: 0.01, max: 100, step: 0.01 } : { min: 1, max: 50, step: 1, allowDecimal: false })} leftSection="+" disabled={disabled || !value.lotIncrease.enabled} aria-label="Lots added after SL" error={value.lotIncrease.enabled && !whole(value.lotIncrease.value, 1, 50) ? "1 to 50" : null} />
           <Text size="xs" c="dimmed">
             After a losing stop-loss exit the next entry of that side has this many lots more.
           </Text>

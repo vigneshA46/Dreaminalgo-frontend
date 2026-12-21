@@ -60,7 +60,7 @@ export const rangeTimesError = (o) => {
   const ok = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x ?? "");
   if (o._gold) {
     // gold: blank = from the window start / to the window end; the backend checks the times against the window
-    if ((o.tradeStart && !ok(o.tradeStart)) || (o.squareOff && !ok(o.squareOff))) return "Enter valid times (HH:MM, UTC)";
+    if ((o.tradeStart && !ok(o.tradeStart)) || (o.squareOff && !ok(o.squareOff))) return "Enter valid times (HH:MM)";
     return o.tradeStart && o.squareOff && o.tradeStart >= o.squareOff ? "Trade start must be before square off" : null;
   }
   if (!ok(o.tradeStart) || o.tradeStart < "09:16") return "Trade start: from 09:16";
@@ -116,6 +116,8 @@ export const trackingValid = (t, gold = false) => {
   return !!end && rangeStart(t) >= "09:15" && end <= "15:00";
 };
 
+const lotOk = (x, lo, hi) => Number(x) >= lo - 1e-9 && Number(x) <= hi && Math.abs(Number(x) * 100 - Math.round(Number(x) * 100)) < 1e-6;
+
 /** Enabled / chosen inputs need sensible values. */
 export const rangeTracingOptionsValid = (o) => {
   return (
@@ -130,9 +132,8 @@ export const rangeTracingOptionsValid = (o) => {
     Number(o.slBuffer) >= 0 &&
     (!o.tradeSl.enabled || pos(o.tradeSl.value)) &&
     (o.sideTarget !== "trade" || pos(o.tradeTarget.value)) &&
-    whole(o.startLot, 1, 100) &&
-    whole(o.maxLot, Number(o.startLot) || 1, 200) &&
-    (!o.lotIncrease.enabled || whole(o.lotIncrease.value, 1, 50)) &&
+    (o._gold ? lotOk(o.startLot, 0.01, 100) && lotOk(o.maxLot, Number(o.startLot) || 0.01, 100) : whole(o.startLot, 1, 100) && whole(o.maxLot, Number(o.startLot) || 1, 200)) &&
+    (!o.lotIncrease.enabled || (o._gold ? lotOk(o.lotIncrease.value, 0.01, 100) : whole(o.lotIncrease.value, 1, 50))) &&
     whole(o.lotIncreaseEvery, 1, 20) &&
     (!o.maxTrades.enabled || whole(o.maxTrades.value, 1, 100)) &&
     (!["points", "mtm"].includes(o.trail.mode) || (pos(o.trail.start) && pos(o.trail.step))) &&
@@ -144,7 +145,7 @@ export const rangeTracingOptionsValid = (o) => {
   );
 };
 
-/** the same settings for gold: no clock defaults, the times are typed in UTC (blank = from the window start / to the window end) */
+/** the same settings for gold: no clock defaults, the times are typed in your time zone (blank = from the window start / to the window end) */
 export const RANGE_TRACING_GOLD_OPTIONS = {
   ...RANGE_TRACING_DEFAULT_OPTIONS,
   _gold: true,
@@ -152,4 +153,16 @@ export const RANGE_TRACING_GOLD_OPTIONS = {
   squareOff: "",
   tracking: { kind: "candle", start: "", tf: 15, from: "", to: "" },
   noEntry: { enabled: false, ranges: [{ from: "", to: "" }] },
+  // gold-sized values (price ~ $3,000+: a typical 1-minute move is about $1): every distance is in dollars per ounce
+  mode: "index", // one gold chart: a break above the range buys, below sells
+  pointEntry: { enabled: false, value: 0.5 },
+  pointStop: { enabled: false, value: 1, scope: "trade" },
+  tradeSl: { enabled: false, unit: "points", value: 3 },
+  tradeTarget: { kind: "fixed", unit: "points", value: 5 },
+  trail: { mode: "off", start: 3, step: 1, haTimeframe: 5, candle: "previous", buffer: 0 },
+  startLot: 0.1,
+  maxLot: 1,
+  lotIncrease: { enabled: false, value: 0.1 },
+  dayTarget: { enabled: false, value: 200 },
+  daySl: { enabled: true, value: 100 },
 };

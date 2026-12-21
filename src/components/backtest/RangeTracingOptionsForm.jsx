@@ -41,12 +41,14 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
   const pos = (x) => Number(x) > 0;
   const whole = (x, min, max) => Number.isInteger(Number(x)) && Number(x) >= min && Number(x) <= max;
   const money = (unit) => (unit === "points" ? "pts" : cur);
+  const lotOk = (x, lo, hi) => Number(x) >= lo - 1e-9 && Number(x) <= hi && Math.abs(Number(x) * 100 - Math.round(Number(x) * 100)) < 1e-6;
   const tfData = PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }));
   const num = (val, onC, extra = {}) => <NumberInput value={val} onChange={onC} disabled={disabled} min={0} decimalScale={2} {...extra} />;
 
   return (
     <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+        {!gold && (
         <Box
           title="Trade on"
           hint={index
@@ -55,6 +57,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
         >
           <SegmentedControl value={v.mode} onChange={(x) => set({ mode: x, ...(x === "index" && v.confirm.type === "vwap" ? { confirm: { ...v.confirm, type: "off" } } : {}) })} data={[{ label: "Option chart", value: "option" }, { label: "Index chart", value: "index" }]} disabled={disabled} fullWidth />
         </Box>
+        )}
 
         <Box
           title="Trading type"
@@ -136,7 +139,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
           hint={v.pointEntry.enabled ? `${sell ? "Sells" : "Buys"} on the first tick ${v.pointEntry.value} points beyond the line (0 = the line itself). Whichever entry comes first wins.` : "Off."}
           right={<Switch size="sm" checked={v.pointEntry.enabled} onChange={(e) => sub("pointEntry", { enabled: e.currentTarget.checked })} disabled={disabled || noRange || (!v.closeEntry && v.pointEntry.enabled)} aria-label="Point entry" />}
         >
-          {num(v.pointEntry.value, (x) => sub("pointEntry", { value: x }), { disabled: disabled || !v.pointEntry.enabled, min: 0, step: 1, leftSection: "pts", "aria-label": "Buffer points", error: v.pointEntry.enabled && !(Number(v.pointEntry.value) >= 0) ? "0 or more" : null })}
+          {num(v.pointEntry.value, (x) => sub("pointEntry", { value: x }), { disabled: disabled || !v.pointEntry.enabled, min: 0, step: gold ? 0.1 : 1, leftSection: "pts", "aria-label": "Buffer points", error: v.pointEntry.enabled && !(Number(v.pointEntry.value) >= 0) ? "0 or more" : null })}
         </Box>
 
         {!noRange && (
@@ -145,7 +148,13 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
             hint={v.pointStop.enabled ? `Only for trades that entered on the point based tick: exit when a tick is ${v.pointStop.value} points beyond the stop line, or a candle closes beyond it (this replaces the stop loss setting below for those trades; candle-close entries keep it). Stops a tick entry being taken and stopped again inside one candle.${colourStop || candleTrail ? " Not used while the colour change stop or the candle trail is on." : ""}` : "Off: tick entries use the stop loss setting below."}
             right={<Switch size="sm" checked={v.pointStop.enabled} onChange={(e) => sub("pointStop", { enabled: e.currentTarget.checked })} disabled={disabled || !v.pointEntry.enabled} aria-label="Stop for tick entries" />}
           >
-            {num(v.pointStop.value, (x) => sub("pointStop", { value: x }), { disabled: disabled || !v.pointEntry.enabled || !v.pointStop.enabled, min: 0, step: 1, leftSection: "pts", "aria-label": "Tick entry stop points", error: v.pointStop.enabled && !(Number(v.pointStop.value) >= 0) ? "0 or more" : null })}
+            {num(v.pointStop.value, (x) => sub("pointStop", { value: x }), { disabled: disabled || !v.pointEntry.enabled || !v.pointStop.enabled, min: 0, step: gold ? 0.1 : 1, leftSection: "pts", "aria-label": "Tick entry stop points", error: v.pointStop.enabled && !(Number(v.pointStop.value) >= 0) ? "0 or more" : null })}
+            {gold && (
+              <SegmentedControl value={v.pointStop.scope || "trade"} onChange={(x) => sub("pointStop", { scope: x })} data={[{ label: "Current candle only", value: "candle" }, { label: "Whole trade", value: "trade" }]} disabled={disabled || !v.pointEntry.enabled || !v.pointStop.enabled} fullWidth />
+            )}
+            {gold && v.pointStop.enabled && (
+              <Text size="xs" c="dimmed">{(v.pointStop.scope || "trade") === "candle" ? "The tick stop is only in force during the 1-minute candle of the entry; after it the normal stop loss below applies." : "The tick stop stays in force for the whole trade."}</Text>
+            )}
           </Box>
         )}
 
@@ -166,7 +175,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
           hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : gold ? "dollars" : "rupees"} below the entry price (${gold ? "dollars" : "rupees"} count the lots).` : "Off: only the range stop."}
           right={<Switch size="sm" checked={v.tradeSl.enabled} onChange={(e) => sub("tradeSl", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Per-trade SL" />}
         >
-          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
+          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? (gold ? 3 : 20) : gold ? 30 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
           {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: money(v.tradeSl.unit), thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
         </Box>
 
@@ -179,7 +188,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
             <>
               <SegmentedControl value={v.tradeTarget.kind} onChange={(x) => sub("tradeTarget", { kind: x })} data={[{ label: "Fixed", value: "fixed" }, { label: "Recover loss + target", value: "recover" }]} disabled={disabled} fullWidth />
               <Group gap="xs" wrap="nowrap" align="flex-start">
-                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
+                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? (gold ? 5 : 30) : gold ? 50 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
                 {num(v.tradeTarget.value, (x) => sub("tradeTarget", { value: x }), { min: 0.5, step: v.tradeTarget.unit === "points" ? 5 : 500, leftSection: money(v.tradeTarget.unit), thousandSeparator: ",", "aria-label": "Target value", error: !pos(v.tradeTarget.value) ? "Above 0" : null })}
               </Group>
             </>
@@ -222,7 +231,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
           right={<Switch size="sm" checked={v.onePosition} onChange={(e) => set({ onePosition: e.currentTarget.checked })} disabled={disabled} aria-label="One position at a time" />}
         />
 
-        <Box title="Trade time" hint={gold ? "UTC, inside your trading window. Blank = 1 minute after the window start / the window end." : "No entry before the start; open trades are closed at the square-off time (latest 15:14)."}>
+        <Box title="Trade time" hint={gold ? "Inside your trading window (your time zone). Blank = 1 minute after the window start / the window end." : "No entry before the start; open trades are closed at the square-off time (latest 15:14)."}>
           <Group gap="xs" grow align="flex-start">
             <TextInput type="time" label="Start" value={v.tradeStart} onChange={(e) => set({ tradeStart: e.currentTarget.value })} disabled={disabled} />
             <TextInput type="time" label="Square off" value={v.squareOff} onChange={(e) => set({ squareOff: e.currentTarget.value })} disabled={disabled} />
@@ -232,8 +241,8 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
 
         <Box title="Lots" hint="Start lot and the most it can grow to.">
           <Group gap="xs" wrap="nowrap" align="flex-start">
-            {num(v.startLot, (x) => set({ startLot: x }), { min: 1, max: 100, step: 1, allowDecimal: false, leftSection: "start", "aria-label": "Start lot", error: !whole(v.startLot, 1, 100) ? "1 to 100" : null })}
-            {num(v.maxLot, (x) => set({ maxLot: x }), { min: 1, max: 200, step: 1, allowDecimal: false, leftSection: "max", "aria-label": "Max lot", error: !whole(v.maxLot, Number(v.startLot) || 1, 200) ? "At least start" : null })}
+            {num(v.startLot, (x) => set({ startLot: x }), gold ? { min: 0.01, max: 100, step: 0.01, leftSection: "start", "aria-label": "Start lot", error: !lotOk(v.startLot, 0.01, 100) ? "0.01 to 100" : null } : { min: 1, max: 100, step: 1, allowDecimal: false, leftSection: "start", "aria-label": "Start lot", error: !whole(v.startLot, 1, 100) ? "1 to 100" : null })}
+            {num(v.maxLot, (x) => set({ maxLot: x }), gold ? { min: 0.01, max: 100, step: 0.01, leftSection: "max", "aria-label": "Max lot", error: !lotOk(v.maxLot, Number(v.startLot) || 0.01, 100) ? "At least start" : null } : { min: 1, max: 200, step: 1, allowDecimal: false, leftSection: "max", "aria-label": "Max lot", error: !whole(v.maxLot, Number(v.startLot) || 1, 200) ? "At least start" : null })}
           </Group>
         </Box>
 
@@ -243,7 +252,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
           right={<Switch size="sm" checked={v.lotIncrease.enabled} onChange={(e) => sub("lotIncrease", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Lot increase" />}
         >
           <Group gap="xs" wrap="nowrap" align="flex-start">
-            {num(v.lotIncrease.value, (x) => sub("lotIncrease", { value: x }), { disabled: disabled || !v.lotIncrease.enabled, min: 1, max: 50, step: 1, allowDecimal: false, leftSection: "+lots", "aria-label": "Lots added", error: v.lotIncrease.enabled && !whole(v.lotIncrease.value, 1, 50) ? "1 to 50" : null })}
+            {num(v.lotIncrease.value, (x) => sub("lotIncrease", { value: x }), { disabled: disabled || !v.lotIncrease.enabled, ...(gold ? { min: 0.01, max: 100, step: 0.01, error: v.lotIncrease.enabled && !lotOk(v.lotIncrease.value, 0.01, 100) ? "0.01 to 100" : null } : { min: 1, max: 50, step: 1, allowDecimal: false, error: v.lotIncrease.enabled && !whole(v.lotIncrease.value, 1, 50) ? "1 to 50" : null }), leftSection: "+lots", "aria-label": "Lots added" })}
             {num(v.lotIncreaseEvery, (x) => set({ lotIncreaseEvery: x }), { disabled: disabled || !v.lotIncrease.enabled, min: 1, max: 20, step: 1, allowDecimal: false, leftSection: "every", "aria-label": "Every N consecutive stop losses", error: !whole(v.lotIncreaseEvery, 1, 20) ? "1 to 20" : null })}
           </Group>
           <SegmentedControl value={v.lotIncreaseOn} onChange={(x) => set({ lotIncreaseOn: x })} data={[{ label: "After SL", value: "sl" }, { label: "After target", value: "target" }]} disabled={disabled || !v.lotIncrease.enabled} fullWidth />
@@ -261,7 +270,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
                 : `Starts when the profit reaches the start; the stop then sits at the entry and moves up one step each time the profit grows by a step. Replaces the range stop.`
           }
         >
-          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }, { label: "Candle low", value: "candle" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? (gold ? { start: 50, step: 25 } : { start: 2000, step: 1000 }) : x === "points" ? (gold ? { start: 3, step: 1 } : { start: 20, step: 10 }) : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }, { label: "Candle low", value: "candle" }]} disabled={disabled} fullWidth />
           {candleTrail && (
             <>
               <SegmentedControl value={v.trail.candle} onChange={(x) => sub("trail", { candle: x })} data={[{ label: "Previous candle", value: "previous" }, { label: "Previous's previous", value: "previous2" }]} disabled={disabled} fullWidth />
@@ -329,7 +338,7 @@ export const RangeTracingOptionsForm = ({ value: v, onChange, disabled, market }
             hint={key === "dayTarget" ? `Closes both sides at this combined profit (${cur}).` : `Closes both sides at this combined loss (${cur}).`}
             right={<Switch size="sm" checked={v[key].enabled} onChange={(e) => sub(key, { enabled: e.currentTarget.checked })} disabled={disabled} aria-label={label} />}
           >
-            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: 500, leftSection: cur, thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
+            {num(v[key].value, (x) => sub(key, { value: x }), { disabled: disabled || !v[key].enabled, min: 1, step: gold ? 10 : 500, leftSection: cur, thousandSeparator: ",", "aria-label": label, error: v[key].enabled && !pos(v[key].value) ? "Enter an amount" : null })}
           </Box>
         ))}
       </SimpleGrid>

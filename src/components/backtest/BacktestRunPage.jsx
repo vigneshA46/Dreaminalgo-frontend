@@ -39,7 +39,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../../utils/api";
 import { exitColor, inr, isGoldMarket, pnlColor, setMarketMoney } from "./backtestUtils";
 import { GoldSettingsForm } from "./GoldSettingsForm";
-import { GOLD_DEFAULT_SETTINGS, goldSettingsError } from "./goldSettings";
+import { GOLD_DEFAULT_SETTINGS, goldMarketSettings, goldSettingsError } from "./goldSettings";
 import { DayCharts, LazyDayCharts } from "./DayCharts";
 import { PdfButton } from "./PdfButton";
 import { AnalyticsPanels } from "./AnalyticsPanels";
@@ -631,7 +631,7 @@ const BacktestRunPage = ({ config }) => {
       })
       .catch(() => {});
   }, [gold]);
-  const marketBody = gold ? { market: "xauusd", marketSettings: gs } : {};
+  const marketBody = gold ? { market: "xauusd", marketSettings: goldMarketSettings(gs) } : {};
 
   const [date, setDate] = useState(null);
   const [toDate, setToDate] = useState(null);
@@ -664,7 +664,7 @@ const BacktestRunPage = ({ config }) => {
   const isWeekend = (d) => [0, 6].includes(dayjs(d).day());
 
   const optionsOk = !options || !config.optionsValid || config.optionsValid(options);
-  const maxSpan = useCf || gold ? 400 : 31; // days per run: Dhan data is limited by the platform's quota, the stored Cloudflare data is not
+  const maxSpan = gold ? 1100 : useCf ? 400 : 31; // days per run: Dhan data is limited by the platform's quota, the stored Cloudflare data is not
   const rangeOk = !range || !toDate || (!dayjs(toDate).isBefore(dayjs(date), "day") && dayjs(toDate).diff(dayjs(date), "day") < maxSpan); // no To date = one day
   const canRun = date && rangeOk && optionsOk && !loading && (!useCf || !!avail) && (!gold || (!!goldRange && !goldSettingsError(gs))) && !(config.cloudflareOnly && !config.canCloudflare);
 
@@ -914,7 +914,7 @@ const BacktestRunPage = ({ config }) => {
           </Box>
         )}
         <Text size="xs" c="dimmed" mt="sm">
-          Pick any weekday up to yesterday{range ? ` (a range of up to ${useCf ? 400 : 31} days; leave To date empty for one day with full details)` : ""}. {gold ? "The backtest runs on 1-minute gold (XAUUSD) data inside your trading window; results are in USD." : "The backtest runs on 1-minute NIFTY option data for that day."}
+          Pick any weekday up to yesterday{range ? ` (a range of up to ${maxSpan} days; leave To date empty for one day with full details)` : ""}. {gold ? "The backtest runs on 1-minute gold (XAUUSD) data inside your trading window; results are in USD." : "The backtest runs on 1-minute NIFTY option data for that day."}
         </Text>
       </Paper>
 

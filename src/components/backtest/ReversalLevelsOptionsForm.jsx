@@ -28,6 +28,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market
   const set = (patch) => onChange({ ...v, ...patch });
   const sub = (key, patch) => onChange({ ...v, [key]: { ...v[key], ...patch } });
   const pos = (x) => Number(x) > 0;
+  const lotOk = (x, lo, hi) => Number(x) >= lo - 1e-9 && Number(x) <= hi && Math.abs(Number(x) * 100 - Math.round(Number(x) * 100)) < 1e-6;
   const whole = (x, min, max) => Number.isInteger(Number(x)) && Number(x) >= min && Number(x) <= max;
   const money = (unit) => (unit === "points" ? "pts" : cur);
   const tfData = PIVOT_TIMEFRAMES.map((t) => ({ label: `${t}m`, value: String(t) }));
@@ -183,7 +184,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market
           hint={v.tradeSl.enabled ? `Exits the option when it is ${v.tradeSl.value} ${v.tradeSl.unit === "points" ? "points" : gold ? "dollars" : "rupees"} below the entry price (${gold ? "dollars" : "rupees"} count the lots).` : "Off: only the level stop."}
           right={<Switch size="sm" checked={v.tradeSl.enabled} onChange={(e) => sub("tradeSl", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Per-trade SL" />}
         >
-          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? 20 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
+          <SegmentedControl value={v.tradeSl.unit} onChange={(x) => sub("tradeSl", { unit: x, value: x === "points" ? (gold ? 3 : 20) : gold ? 30 : 1500 })} data={[{ label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }]} disabled={disabled || !v.tradeSl.enabled} fullWidth />
           {num(v.tradeSl.value, (x) => sub("tradeSl", { value: x }), { disabled: disabled || !v.tradeSl.enabled, min: 0.5, step: v.tradeSl.unit === "points" ? 5 : 500, leftSection: money(v.tradeSl.unit), thousandSeparator: ",", "aria-label": "Per-trade SL value", error: v.tradeSl.enabled && !pos(v.tradeSl.value) ? "Above 0" : null })}
         </Box>
 
@@ -196,7 +197,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market
             <>
               <SegmentedControl value={v.tradeTarget.kind} onChange={(x) => sub("tradeTarget", { kind: x })} data={[{ label: "Fixed", value: "fixed" }, { label: "Recover loss + target", value: "recover" }]} disabled={disabled} fullWidth />
               <Group gap="xs" wrap="nowrap" align="flex-start">
-                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? 30 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
+                <SegmentedControl value={v.tradeTarget.unit} onChange={(x) => sub("tradeTarget", { unit: x, value: x === "points" ? (gold ? 5 : 30) : gold ? 50 : 2000 })} data={[{ label: "Pts", value: "points" }, { label: cur, value: "mtm" }]} disabled={disabled} />
                 {num(v.tradeTarget.value, (x) => sub("tradeTarget", { value: x }), { min: 0.5, step: v.tradeTarget.unit === "points" ? 5 : 500, leftSection: money(v.tradeTarget.unit), thousandSeparator: ",", "aria-label": "Target value", error: !pos(v.tradeTarget.value) ? "Above 0" : null })}
               </Group>
             </>
@@ -225,8 +226,8 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market
 
         <Box title="Lots" hint="Start lot and the most it can grow to.">
           <Group gap="xs" wrap="nowrap" align="flex-start">
-            {num(v.startLot, (x) => set({ startLot: x }), { min: 1, max: 100, step: 1, allowDecimal: false, leftSection: "start", "aria-label": "Start lot", error: !whole(v.startLot, 1, 100) ? "1 to 100" : null })}
-            {num(v.maxLot, (x) => set({ maxLot: x }), { min: 1, max: 200, step: 1, allowDecimal: false, leftSection: "max", "aria-label": "Max lot", error: !whole(v.maxLot, Number(v.startLot) || 1, 200) ? "At least start" : null })}
+            {num(v.startLot, (x) => set({ startLot: x }), gold ? { min: 0.01, max: 100, step: 0.01, leftSection: "start", "aria-label": "Start lot", error: !lotOk(v.startLot, 0.01, 100) ? "0.01 to 100" : null } : { min: 1, max: 100, step: 1, allowDecimal: false, leftSection: "start", "aria-label": "Start lot", error: !whole(v.startLot, 1, 100) ? "1 to 100" : null })}
+            {num(v.maxLot, (x) => set({ maxLot: x }), gold ? { min: 0.01, max: 100, step: 0.01, leftSection: "max", "aria-label": "Max lot", error: !lotOk(v.maxLot, Number(v.startLot) || 0.01, 100) ? "At least start" : null } : { min: 1, max: 200, step: 1, allowDecimal: false, leftSection: "max", "aria-label": "Max lot", error: !whole(v.maxLot, Number(v.startLot) || 1, 200) ? "At least start" : null })}
           </Group>
         </Box>
 
@@ -236,7 +237,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market
           right={<Switch size="sm" checked={v.lotIncrease.enabled} onChange={(e) => sub("lotIncrease", { enabled: e.currentTarget.checked })} disabled={disabled} aria-label="Lot increase" />}
         >
           <Group gap="xs" wrap="nowrap" align="flex-start">
-            {num(v.lotIncrease.value, (x) => sub("lotIncrease", { value: x }), { disabled: disabled || !v.lotIncrease.enabled, min: 1, max: 50, step: 1, allowDecimal: false, leftSection: "+lots", "aria-label": "Lots added", error: v.lotIncrease.enabled && !whole(v.lotIncrease.value, 1, 50) ? "1 to 50" : null })}
+            {num(v.lotIncrease.value, (x) => sub("lotIncrease", { value: x }), { disabled: disabled || !v.lotIncrease.enabled, ...(gold ? { min: 0.01, max: 100, step: 0.01, error: v.lotIncrease.enabled && !lotOk(v.lotIncrease.value, 0.01, 100) ? "0.01 to 100" : null } : { min: 1, max: 50, step: 1, allowDecimal: false, error: v.lotIncrease.enabled && !whole(v.lotIncrease.value, 1, 50) ? "1 to 50" : null }), leftSection: "+lots", "aria-label": "Lots added" })}
             {num(v.lotIncreaseEvery, (x) => set({ lotIncreaseEvery: x }), { disabled: disabled || !v.lotIncrease.enabled, min: 1, max: 20, step: 1, allowDecimal: false, leftSection: "every", "aria-label": "Every N consecutive stop losses", error: !whole(v.lotIncreaseEvery, 1, 20) ? "1 to 20" : null })}
           </Group>
           <SegmentedControl value={v.lotIncreaseOn} onChange={(x) => set({ lotIncreaseOn: x })} data={[{ label: "After SL", value: "sl" }, { label: "After target", value: "target" }]} disabled={disabled || !v.lotIncrease.enabled} fullWidth />
@@ -252,7 +253,7 @@ export const ReversalLevelsOptionsForm = ({ value: v, onChange, disabled, market
                 : `Starts when the profit reaches the start; the stop then sits at the entry and moves up one step each time the profit grows by a step. Replaces the level stop once it has started.`
           }
         >
-          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? { start: 2000, step: 1000 } : x === "points" ? { start: 20, step: 10 } : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
+          <SegmentedControl value={v.trail.mode} onChange={(x) => sub("trail", { mode: x, ...(x === "mtm" ? (gold ? { start: 50, step: 25 } : { start: 2000, step: 1000 }) : x === "points" ? (gold ? { start: 3, step: 1 } : { start: 20, step: 10 }) : {}) })} data={[{ label: "Off", value: "off" }, { label: "Points", value: "points" }, { label: `MTM ${cur}`, value: "mtm" }, { label: "Heikin Ashi", value: "heikin" }]} disabled={disabled} fullWidth />
           {(v.trail.mode === "points" || v.trail.mode === "mtm") && (
             <Group gap="xs" wrap="nowrap" align="flex-start">
               {num(v.trail.start, (x) => sub("trail", { start: x }), { min: 0.5, step: v.trail.mode === "points" ? 5 : 500, leftSection: "start", thousandSeparator: ",", "aria-label": "Trailing start", error: !pos(v.trail.start) ? "Above 0" : null })}

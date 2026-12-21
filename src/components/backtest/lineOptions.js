@@ -21,6 +21,18 @@ export const LINE_DEFAULT_OPTIONS = {
   lotIncreaseEvery: { enabled: false, value: 1 },
 };
 
+// gold: lots are real lots (0.01 steps), distances are dollars per ounce
+export const LINE_GOLD_OPTIONS = {
+  ...LINE_DEFAULT_OPTIONS,
+  _gold: true,
+  startLot: 0.1,
+  resetLot: 0.1,
+  pointEntry: { enabled: false, value: 0.5 },
+  lotIncrease: { enabled: false, value: 0.1 },
+  dayTarget: { enabled: true, value: 8 },
+  daySl: { enabled: false, value: 8 },
+};
+
 export const LINE_TIMEFRAMES = [1, 3, 5, 15];
 
 // ITM = in the money (CE below ATM, PE above), OTM = out of the money
@@ -38,14 +50,14 @@ export const LINE_LIMITS = [
 /** Enabled limits need a value above 0. */
 export const lineOptionsValid = (o) => {
   const whole = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
+  const lotOk = (v) => Number(v) >= 0.01 && Number(v) <= 100 && Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) < 1e-6;
   return (
     LINE_LIMITS.every(([k]) => !o[k].enabled || Number(o[k].value) > 0) &&
     (!o.pointEntry.enabled || Number(o.pointEntry.value) > 0) &&
     (o.strikeMode !== "ltp" || Number(o.ltpValue) > 0) &&
-    whole(o.startLot, 1, 100) &&
-    whole(o.resetLot, 1, 100) &&
+    (o._gold ? lotOk(o.startLot) && lotOk(o.resetLot) : whole(o.startLot, 1, 100) && whole(o.resetLot, 1, 100)) &&
     (!o.tradeTarget.enabled || Number(o.tradeTarget.value) > 0) &&
-    (!o.lotIncrease.enabled || whole(o.lotIncrease.value, 1, 50)) &&
+    (!o.lotIncrease.enabled || (o._gold ? lotOk(o.lotIncrease.value) : whole(o.lotIncrease.value, 1, 50))) &&
     (!o.lotIncreaseEvery.enabled || whole(o.lotIncreaseEvery.value, 1, 20))
   );
 };

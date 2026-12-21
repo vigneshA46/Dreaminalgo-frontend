@@ -51,6 +51,7 @@ export const REVERSAL_LEVELS_DEFAULT_OPTIONS = {
 
 const pos = (v) => Number(v) > 0;
 const whole = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
+const lotOk = (x, lo, hi) => Number(x) >= lo - 1e-9 && Number(x) <= hi && Math.abs(Number(x) * 100 - Math.round(Number(x) * 100)) < 1e-6;
 const okTime = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 
 /** Enabled / chosen inputs need sensible values. */
@@ -77,9 +78,8 @@ export const reversalLevelsOptionsValid = (o) =>
   (!o.tradeSl.enabled || pos(o.tradeSl.value)) &&
   (o.sideTarget !== "trade" || pos(o.tradeTarget.value)) &&
   (!o.maxTrades.enabled || whole(o.maxTrades.value, 1, 100)) &&
-  whole(o.startLot, 1, 100) &&
-  whole(o.maxLot, Number(o.startLot) || 1, 200) &&
-  (!o.lotIncrease.enabled || whole(o.lotIncrease.value, 1, 50)) &&
+  (o._gold ? lotOk(o.startLot, 0.01, 100) && lotOk(o.maxLot, Number(o.startLot) || 0.01, 100) : whole(o.startLot, 1, 100) && whole(o.maxLot, Number(o.startLot) || 1, 200)) &&
+  (!o.lotIncrease.enabled || (o._gold ? lotOk(o.lotIncrease.value, 0.01, 100) : whole(o.lotIncrease.value, 1, 50))) &&
   whole(o.lotIncreaseEvery, 1, 20) &&
   (!["points", "mtm"].includes(o.trail.mode) || (pos(o.trail.start) && pos(o.trail.step))) &&
   (!o.noEntry.enabled || (o.noEntry.ranges.length >= 1 && o.noEntry.ranges.length <= 10 && o.noEntry.ranges.every((r) => okTime(r.from) && okTime(r.to) && r.from < r.to))) &&
@@ -102,4 +102,11 @@ export const REVERSAL_LEVELS_GOLD_OPTIONS = {
   indexTarget: { kind: "level", rr: 2, minDist: 1 },
   tradeSl: { enabled: false, unit: "points", value: 3 },
   tradeTarget: { kind: "fixed", unit: "points", value: 5 },
+  startLot: 0.1,
+  maxLot: 1,
+  lotIncrease: { enabled: false, value: 0.1 },
+  trail: { mode: "off", start: 3, step: 1, haTimeframe: 5 },
+  noEntry: { enabled: false, ranges: [{ from: "", to: "" }] },
+  dayTarget: { enabled: false, value: 200 },
+  daySl: { enabled: true, value: 100 },
 };

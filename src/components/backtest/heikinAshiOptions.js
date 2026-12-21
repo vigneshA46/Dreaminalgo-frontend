@@ -42,7 +42,7 @@ const okTime = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 export const haTimesError = (o) => {
   if (o._gold) {
     // gold: blank = 5 minutes after the window start / the window end; the backend checks the times against the window
-    if ((o.tradeStart && !okTime(o.tradeStart)) || (o.squareOff && !okTime(o.squareOff))) return "Enter valid times (HH:MM, UTC)";
+    if ((o.tradeStart && !okTime(o.tradeStart)) || (o.squareOff && !okTime(o.squareOff))) return "Enter valid times (HH:MM)";
     return o.tradeStart && o.squareOff && o.tradeStart >= o.squareOff ? "Trade start must be before square off" : null;
   }
   if (!okTime(o.tradeStart) || o.tradeStart < "09:16") return "Trade start: from 09:16";
@@ -65,11 +65,19 @@ export const heikinAshiOptionsValid = (o) =>
   (!o.dayTarget.enabled || pos(o.dayTarget.value)) &&
   (!o.daySl.enabled || pos(o.daySl.value));
 
-/** the same settings for gold: the times are typed in UTC (blank = from the window start / to the window end) */
+/** the same settings for gold: the times are typed in your time zone (blank = from the window start / to the window end) */
 export const HEIKIN_ASHI_GOLD_OPTIONS = {
   ...HEIKIN_ASHI_DEFAULT_OPTIONS,
   _gold: true,
   tradeStart: "",
   squareOff: "",
   tracking: { kind: "candle", start: "", tf: 15, from: "", to: "" },
+  // gold-sized values (a typical 1-minute move is about $1); one gold chart
+  mode: "index",
+  tradeSl: { enabled: false, unit: "points", value: 3 },
+  tradeTarget: { ...HEIKIN_ASHI_DEFAULT_OPTIONS.tradeTarget, unit: "points", value: 5 },
+  trail: { ...HEIKIN_ASHI_DEFAULT_OPTIONS.trail, mode: "off", start: 3, step: 1 },
+  noEntry: { enabled: false, ranges: [{ from: "", to: "" }] },
+  dayTarget: { enabled: false, value: 200 },
+  daySl: { enabled: true, value: 100 },
 };

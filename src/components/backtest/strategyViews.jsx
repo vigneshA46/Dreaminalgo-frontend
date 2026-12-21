@@ -36,11 +36,11 @@ import { RANGE_TRACING_DEFAULT_OPTIONS, RANGE_TRACING_GOLD_OPTIONS, rangeTracing
 import { SupertrendOptionsForm } from "./SupertrendOptionsForm";
 import { HeikinAshiOptionsForm } from "./HeikinAshiOptionsForm";
 import { HEIKIN_ASHI_DEFAULT_OPTIONS, HEIKIN_ASHI_GOLD_OPTIONS, heikinAshiOptionsValid } from "./heikinAshiOptions";
-import { SUPERTREND_DEFAULT_OPTIONS, supertrendOptionsValid } from "./supertrendOptions";
+import { SUPERTREND_DEFAULT_OPTIONS, SUPERTREND_GOLD_OPTIONS, supertrendOptionsValid } from "./supertrendOptions";
 import { ReversalLevelsOptionsForm } from "./ReversalLevelsOptionsForm";
 import { REVERSAL_LEVELS_DEFAULT_OPTIONS, REVERSAL_LEVELS_GOLD_OPTIONS, reversalLevelsOptionsValid } from "./reversalLevelsOptions";
 import { RangePanel } from "./RangePanel";
-import { PIVOT_BASED_DEFAULT_OPTIONS, pivotBasedOptionsValid } from "./pivotBasedOptions";
+import { PIVOT_BASED_DEFAULT_OPTIONS, PIVOT_BASED_GOLD_OPTIONS, pivotBasedOptionsValid } from "./pivotBasedOptions";
 import { SDFIB_DEFAULT_OPTIONS, sdFibOptionsValid } from "./sdFibOptions";
 import { EMA_DEFAULT_OPTIONS, ST1M_DEFAULT_OPTIONS, emaOptionsValid } from "./emaOptions";
 
@@ -57,6 +57,7 @@ const PIVOT_OPTION_BUYING_CUM = {
   subtitle:
     "Pivot option buying on the previous day's (or the day before's) pivot levels P, R1–R3, S1–S3. Trade the options on their own charts, or take the signals from the NIFTY chart (close above a pivot buys a CE, close below buys a PE). Settings: candle timeframe, strike (ATM / ITM / OTM or by LTP), strike change, pivot buffer entry, close / tick stop loss, per-trade SL and target (fixed or recover loss), cumulative side target, re-arm, lots (start, max, +N after every M stops), trailing SL (points, money or Heikin Ashi), EMA / VWAP confirmation and day MTM target / SL. The defaults are the old cumulative strategy. Pick one date or a range.",
   dateRange: true,
+  goldDefaultOptions: PIVOT_BASED_GOLD_OPTIONS,
   defaultOptions: PIVOT_BASED_DEFAULT_OPTIONS,
   OptionsForm: PivotBasedOptionsForm,
   optionsValid: pivotBasedOptionsValid,
@@ -93,7 +94,7 @@ const PIVOT_OPTION_BUYING_CUM = {
 // ---------- range_tracing_strategy ----------
 const RANGE_TRACING_STRATEGY = {
   goldSubtitle:
-    'Range breakout on gold. The range is drawn once a day from a candle (start + timeframe) or a time window of your trading window (UTC; blank = from the window start), from its high / low, open / close or a single value. Side chart: BUY (gold) and SELL (mirrored gold) each trade their own range; Gold chart: a break above buys, below sells. Normal or Heikin Ashi candles, entry on a candle close and / or a tick beyond the line, stop on the other line or the broken line, per-trade SL and target, trailing, indicator confirmation, ladder lots (each step is one of your lots), no-entry ranges and day target / SL (dollars). Everything is closed at the square-off time or the window end. Results in USD.',
+    'Range breakout on gold. The range is drawn once a day from a candle (start + timeframe) or a time window of your trading window (your time zone; blank = from the window start), from its high / low, open / close or a single value. Side chart: BUY (gold) and SELL (mirrored gold) each trade their own range; Gold chart: a break above buys, below sells. Normal or Heikin Ashi candles, entry on a candle close and / or a tick beyond the line, stop on the other line or the broken line, per-trade SL and target, trailing, indicator confirmation, ladder lots (each step is one of your lots), no-entry ranges and day target / SL (dollars). Everything is closed at the square-off time or the window end. Results in USD.',
   goldHideColumns: ["Strike"],
   goldDefaultOptions: RANGE_TRACING_GOLD_OPTIONS,
   subtitle:
@@ -138,7 +139,7 @@ const RANGE_TRACING_STRATEGY = {
 // ---------- nifty_heikin_ashi_option_buying ----------
 const NIFTY_HEIKIN_ASHI_OPTION_BUYING = {
   goldSubtitle:
-    "Heikin Ashi trading on gold, signals from the BUY / SELL side charts or from the gold chart: a green candle with open = low buys at the next candle's open (Gold chart sell side: red with open = high). Stop on the wick of the last opposite candle, and that candle again exits. Optional range breakout filter (times in UTC inside your window; blank = from the window start), trades per day / side, indicator confirmation, per-trade SL and target, trailing and day target / SL (dollars). Results in USD.",
+    "Heikin Ashi trading on gold, signals from the BUY / SELL side charts or from the gold chart: a green candle with open = low buys at the next candle's open (Gold chart sell side: red with open = high). Stop on the wick of the last opposite candle, and that candle again exits. Optional range breakout filter (times in your time zone, inside your window; blank = from the window start), trades per day / side, indicator confirmation, per-trade SL and target, trailing and day target / SL (dollars). Results in USD.",
   goldHideColumns: ["Strike"],
   goldDefaultOptions: HEIKIN_ASHI_GOLD_OPTIONS,
   subtitle:
@@ -187,6 +188,7 @@ const NIFTY_SUPERTREND_OPTION_BUYING = {
   subtitle:
     "Supertrend (period / factor are inputs) of the NIFTY index on 1 / 3 / 5 / 15-min candles: bullish buys a CE, bearish buys a PE (strike chosen at entry: ATM / ITM / OTM / LTP). Entry on a candle close and / or a tick through the Supertrend line; an optional first-entry rule (the close beyond the first candle's close); exit when the Supertrend turns. Per-trade SL and target (points or money, fixed or recover loss), trailing (points / money / Heikin Ashi), re-entry switches after a stop / target, max trades per day, lots (+N after M stops or targets), no-entry time ranges, no-trade weekdays and day MTM target / SL. Pick one date or a range.",
   dateRange: true,
+  goldDefaultOptions: SUPERTREND_GOLD_OPTIONS,
   defaultOptions: SUPERTREND_DEFAULT_OPTIONS,
   OptionsForm: SupertrendOptionsForm,
   optionsValid: supertrendOptionsValid,
@@ -394,7 +396,7 @@ const NIFTY_OPTION_LEVEL_BREAKOUT = {
     "Settings: entry and exit timeframes, Supertrend scale, entry level (buy above or T1–T11), candle-close and / or tick (level + 8) entry, retest, buffer exit (points below the entry level), target level (reached = that option is done for the day), no-trade weekdays, day MTM target / SL and an option-gap shift. " +
     "Exit: the option's Supertrend turning sell (square off 15:14). Pick one date or a range; a range shows overall analysis with one dropdown per day.",
   goldSubtitle:
-    "BUY and SELL sides on the gold series. range = previous window's (H − L) × 26.11%, buy above = today's open + range, T1–T11 every range. Settings: entry and exit timeframes, Supertrend scale, entry level, candle-close and / or tick (level + 8) entry, retest, buffer exit, target level, no-entry ranges (UTC), max trades and day target / SL in points or dollars. Exit on the Supertrend turning sell; everything closes at your window end. You type your window, lot size and spread in Gold settings.",
+    "BUY and SELL sides on the gold series. range = previous window's (H − L) × 26.11%, buy above = today's open + range, T1–T11 every range. Settings: entry and exit timeframes, Supertrend scale, entry level, candle-close and / or tick (level + 8) entry, retest, buffer exit, target level, no-entry ranges, max trades and day target / SL in points or dollars. Exit on the Supertrend turning sell; everything closes at your window end. You type your window, lot size and spread in Gold settings.",
   goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: LEVEL_BREAKOUT_DEFAULT_OPTIONS,
@@ -1053,7 +1055,7 @@ const NIFTY_SD_FIB_BUY_ABOVE_ST = {
   subtitle:
     "NIFTY ATM CE and PE of the day, each on its own. Levels come from a one-year NIFTY daily volatility (average + 1 SD of the daily log returns) × the option's 09:15 open; only BUY ABOVE (0.2611 × the 1SD range) trades, the other 14 levels are reference. Entry: a close above the chosen level (BUY ABOVE by default; any of the 15) on the entry timeframe, plus a tick through BUY ABOVE + 8, with the option's Supertrend bullish; optional retest of the level. Exits: Supertrend bearish on a close of the exit timeframe, 15:14, and an optional buffer exit on a tick a set number of points below the entry level. Inputs: entry / exit timeframes, Supertrend scale, strike (ATM / ITM / OTM or by LTP at 09:16), entry level, retest, day MTM target / SL and an option-gap shift. 1 lot, re-entries allowed. Pick one date or a range.",
   goldSubtitle:
-    "BUY and SELL sides on the gold series. Levels come from gold's daily volatility (average + 1 SD of the daily log returns of the completed daily closes of your window) applied to the price itself: 1SD = the side's open × that volatility, and only BUY ABOVE (0.2611 × the 1SD range) trades. Supertrend of its own chart, candle-close and / or tick (level + 8) entry, retest, buffer exit, target level, no-entry ranges (UTC), max trades and day target / SL in points or dollars. Exit on the Supertrend turning sell; everything closes at your window end. Needs about 60+ days of gold data before the first day tested.",
+    "BUY and SELL sides on the gold series. Levels come from gold's daily volatility (average + 1 SD of the daily log returns of the completed daily closes of your window) applied to the price itself: 1SD = the side's open × that volatility, and only BUY ABOVE (0.2611 × the 1SD range) trades. Supertrend of its own chart, candle-close and / or tick (level + 8) entry, retest, buffer exit, target level, no-entry ranges, max trades and day target / SL in points or dollars. Exit on the Supertrend turning sell; everything closes at your window end. Needs about 60+ days of gold data before the first day tested.",
   goldHideColumns: ["Strike"],
   dateRange: true,
   defaultOptions: SDFIB_DEFAULT_OPTIONS,

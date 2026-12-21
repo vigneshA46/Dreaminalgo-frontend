@@ -4,7 +4,7 @@ import { ExitCell, PriceTime, SideBadge } from "./BacktestRunPage";
 import { inr, isGoldMarket, pnlColor } from "./backtestUtils";
 import { LineLevelsPanel } from "./LinePanels";
 import { LineOptionsForm } from "./LineOptionsForm";
-import { LINE_DEFAULT_OPTIONS, lineOptionsValid } from "./lineOptions";
+import { LINE_DEFAULT_OPTIONS, LINE_GOLD_OPTIONS, lineOptionsValid } from "./lineOptions";
 
 /** Page settings of nifty_first_candle_line_option_buying (title / endpoint / key are added by the page) */
 export const FIRST_CANDLE_LINE_VIEW = {
@@ -16,6 +16,7 @@ export const FIRST_CANDLE_LINE_VIEW = {
     "Gold buying on 1-minute data. The close of the first candle from your window start is the reference line for the BUY and SELL sides. A candle closing above the line with the average price above the line and below the close buys, filled at the next candle. Exit on a candle close below the line or a tick down to it. Re-entries, lots, trade target and day limits work as on NIFTY; each ladder lot is your lot size; everything closes at your window end.",
   goldHideColumns: ["Strike"],
   dateRange: true,
+  goldDefaultOptions: LINE_GOLD_OPTIONS,
   defaultOptions: LINE_DEFAULT_OPTIONS,
   OptionsForm: LineOptionsForm,
   optionsValid: lineOptionsValid,
